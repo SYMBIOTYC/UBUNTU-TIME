@@ -67,3 +67,13 @@ test('desktop and cloudflared connector installers pass Bash syntax validation',
     execFileSync('bash', ['-n', absolutePath], { stdio: 'pipe' });
   }
 });
+
+
+test('Tunnel metrics remain loopback-only and the connector is not hard-throttled', async () => {
+  const unit = await read('systemd/ubuntu-time-cloudflared.service');
+  const script = await read('scripts/install-cloudflared-connector.sh');
+  assert.ok(unit.includes('--metrics 127.0.0.1:20241'));
+  assert.ok(script.includes('metrics endpoint has a wildcard bind'));
+  assert.doesNotMatch(unit, /CPUQuota=/);
+  assert.doesNotMatch(unit, /MemoryMax=/);
+});
