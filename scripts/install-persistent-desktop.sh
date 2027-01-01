@@ -76,13 +76,13 @@ units=(
 )
 for attempt in $(seq 1 20); do
   all_active=true
-  for unit in "\${units[@]}"; do
+  for unit in "${units[@]}"; do
     systemctl is-active --quiet "$unit" || all_active=false
   done
   [[ "$all_active" == "true" ]] && break
   sleep 1
 done
-for unit in "\${units[@]}"; do
+for unit in "${units[@]}"; do
   if ! systemctl is-active --quiet "$unit"; then
     journalctl -u "$unit" -n 50 --no-pager >&2 || true
     fail "Desktop service failed to become active: $unit"
