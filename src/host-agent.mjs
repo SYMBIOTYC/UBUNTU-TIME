@@ -88,7 +88,7 @@ export function createFileSequenceStore(stateDir) {
 async function writePrivateFile(file, value) {
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const temporary = file + '.' + randomUUID() + '.tmp';
-  await writeFile(temporary, value + '\\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  await writeFile(temporary, value + '\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   await rename(temporary, file);
 }
 
