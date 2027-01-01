@@ -1,6 +1,6 @@
 # Host agent installation contract
 
-Status: installation runbook only. No persistent Ubuntu host is currently enrolled or verified.
+Status: control plane and desktop installer are implemented. No persistent Ubuntu host is currently enrolled or verified.
 
 ## Production dependencies already deployed
 
