@@ -1,6 +1,6 @@
 # Persistent Ubuntu desktop installation
 
-**Status:** installer, systemd units and automated policy tests are implemented and merged with this document. No real host has been installed or tested yet.
+**Status:** installer, systemd units and automated policy tests are implemented in this change set. No real host has been installed or tested yet.
 
 ## Scope
 
