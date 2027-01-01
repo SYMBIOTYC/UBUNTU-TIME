@@ -32,7 +32,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
   xvfb xfce4 xfce4-goodies dbus-x11 \
-  x11vnc novnc websockify xauth openssl snapd \
+  x11vnc novnc websockify xauth openssl snapd iproute2 curl \
   chromium-browser
 if ! id "$HOST_AGENT_USER" >/dev/null 2>&1; then
   useradd --system --user-group --create-home --home-dir /var/lib/ubuntu-time --shell /usr/sbin/nologin "$HOST_AGENT_USER"
