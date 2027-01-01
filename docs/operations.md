@@ -1,5 +1,17 @@
 # Operations and recovery
 
+## Cloudflare Tunnel connector operations
+
+The host-owned connector is `ubuntu-time-cloudflared.service`. It uses a root-owned Tunnel token file and exposes only a loopback metrics/readiness endpoint at `127.0.0.1:20241`.
+
+~~~bash
+systemctl is-active ubuntu-time-cloudflared.service
+curl --fail --silent --show-error http://127.0.0.1:20241/ready -o /dev/null
+journalctl -u ubuntu-time-cloudflared.service -n 100 --no-pager
+~~~
+
+Do not print, cat, upload or copy the token into logs. A connector failure must not restart the desktop, host agent, databases or user services. Keep the Tunnel DNS route inactive until the host-side connector and Access checks pass.
+
 ## Persistent desktop service operations
 
 The desktop stack is installed from [Persistent desktop installation](persistent-desktop-installation.md). Its lifecycle is host-owned and separate from the agent and Runner.
@@ -72,3 +84,14 @@ Never log access tokens, Worker credentials, VNC passwords, cookies, unredacted 
 | New credential saved before activation | Next heartbeat promotes pending key |
 | cloudflared reconnects | User processes remain active; same Tunnel hostname |
 | Host itself fails | Separate application-specific recovery; interruption is not hidden |
+
+
+## Cloudflare Tunnel connector operations
+
+After the enrolled host has its desktop stack and secure Tunnel token file:
+- Check `systemctl is-active ubuntu-time-cloudflared.service`.
+- Check `curl --fail http://127.0.0.1:20241/ready`.
+- Check only loopback listeners on ports 5900, 6080 and 20241.
+- Inspect failures with `journalctl -u ubuntu-time-cloudflared.service -n 100 --no-pager`; never print the token file.
+
+The connector is part of the host lifecycle, not the Runner lifecycle. Do not stop it during Runner rotation. If noVNC is stopped for planned maintenance, systemd stops the dependent Tunnel connector; restart the origin first, then confirm Tunnel readiness.
