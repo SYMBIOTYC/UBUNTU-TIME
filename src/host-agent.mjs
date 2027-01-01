@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile, rename, mkdir, open } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 
@@ -85,6 +85,13 @@ export function createFileSequenceStore(stateDir) {
   };
 }
 
+async function writePrivateFile(file, value) {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const temporary = file + '.' + randomUUID() + '.tmp';
+  await writeFile(temporary, value + '\\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  await rename(temporary, file);
+}
+
 export function createCredentialFileProvider(credentialPath) {
   if (typeof credentialPath !== 'string' || credentialPath.length === 0) {
     throw new TypeError('credentialPath is required');
@@ -94,6 +101,34 @@ export function createCredentialFileProvider(credentialPath) {
       const token = (await readFile(credentialPath, 'utf8')).trim();
       if (!WORKER_CREDENTIAL_PATTERN.test(token)) throw new Error('HOST_CREDENTIAL_INVALID');
       return token;
+    },
+    async write(token) {
+      if (typeof token !== 'string' || !WORKER_CREDENTIAL_PATTERN.test(token)) {
+        throw new TypeError('HOST_CREDENTIAL_INVALID');
+      }
+      await writePrivateFile(credentialPath, token);
+    },
+  };
+}
+
+export function createFileCredentialRotationStore(stateDir) {
+  const file = join(stateDir, 'credential-rotated-at');
+  return {
+    async read() {
+      try {
+        const value = (await readFile(file, 'utf8')).trim();
+        const timestamp = Date.parse(value);
+        if (!Number.isFinite(timestamp)) throw new Error('Credential rotation timestamp is corrupt');
+        return new Date(timestamp).toISOString();
+      } catch (error) {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      }
+    },
+    async write(value) {
+      const timestamp = new Date(value);
+      if (!Number.isFinite(timestamp.getTime())) throw new TypeError('Invalid credential rotation timestamp');
+      await writePrivateFile(file, timestamp.toISOString());
     },
   };
 }
@@ -116,11 +151,83 @@ export function createHostAgent(configInput, dependencies = {}) {
   const healthProbe = dependencies.healthProbe || (async () => readSystemHealth());
   const fetchImpl = dependencies.fetchImpl || globalThis.fetch;
   const now = dependencies.now || (() => new Date());
+  const rotationStore = dependencies.rotationStore;
+  const credentialRotationIntervalMs = dependencies.credentialRotationIntervalMs ?? 20 * 24 * 60 * 60 * 1000;
   if (!tokenProvider || typeof tokenProvider.read !== 'function') throw new TypeError('tokenProvider.read is required');
   if (!sequenceStore || typeof sequenceStore.next !== 'function') throw new TypeError('sequenceStore.next is required');
   if (typeof fetchImpl !== 'function') throw new TypeError('fetch implementation is required');
+  if (!Number.isSafeInteger(credentialRotationIntervalMs) || credentialRotationIntervalMs < 60_000) {
+    throw new TypeError('credentialRotationIntervalMs must be at least one minute');
+  }
 
   return {
+    async rotateCredentialIfDue() {
+      if (!rotationStore || typeof rotationStore.read !== 'function'
+          || typeof rotationStore.write !== 'function'
+          || typeof tokenProvider.write !== 'function') {
+        return { rotated: false, retryable: false, reason: 'ROTATION_STORE_UNAVAILABLE' };
+      }
+
+      const timestamp = now();
+      let lastRotation;
+      try {
+        lastRotation = await rotationStore.read();
+        if (!lastRotation) {
+          await rotationStore.write(timestamp.toISOString());
+          return { rotated: false, retryable: false, reason: 'ROTATION_SCHEDULE_INITIALIZED' };
+        }
+      } catch {
+        return { rotated: false, retryable: true, reason: 'ROTATION_STATE_UNAVAILABLE' };
+      }
+
+      if (timestamp.getTime() - Date.parse(lastRotation) < credentialRotationIntervalMs) {
+        return { rotated: false, retryable: false, reason: 'NOT_DUE' };
+      }
+
+      let currentToken;
+      try { currentToken = await tokenProvider.read(); }
+      catch {
+        return { rotated: false, retryable: true, reason: 'CURRENT_CREDENTIAL_UNAVAILABLE' };
+      }
+
+      try {
+        const response = await fetchImpl(
+          config.controlPlaneUrl + '/v1/registry/workers/' + encodeURIComponent(config.hostId) + '/credentials/rotate',
+          {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + currentToken },
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        if (!response.ok) {
+          return {
+            rotated: false,
+            retryable: true,
+            reason: response.status === 401 ? 'CREDENTIAL_NOT_ACTIVE_YET' : 'ROTATION_REJECTED',
+          };
+        }
+        const result = await response.json();
+        const expiresAt = Date.parse(result.credentialExpiresAt);
+        if (result.ok !== true || result.workerId !== config.hostId
+            || result.activation !== 'next_successful_heartbeat'
+            || !WORKER_CREDENTIAL_PATTERN.test(result.credential)
+            || !Number.isFinite(expiresAt) || expiresAt <= timestamp.getTime()) {
+          return { rotated: false, retryable: false, reason: 'ROTATION_RESPONSE_INVALID' };
+        }
+
+        await tokenProvider.write(result.credential);
+        try { await rotationStore.write(timestamp.toISOString()); }
+        catch {
+          // New credential is already stored. The immediate heartbeat must still
+          // promote it; a later successful heartbeat can repair the rotation marker.
+        }
+        return { rotated: true, retryable: false, credentialExpiresAt: result.credentialExpiresAt };
+      } catch {
+        // A lost response leaves the old credential valid; a retry can stage a new key.
+        return { rotated: false, retryable: true, reason: 'ROTATION_NETWORK_UNAVAILABLE' };
+      }
+    },
+
     async heartbeat() {
       let sequence;
       let token;
@@ -137,7 +244,6 @@ export function createHostAgent(configInput, dependencies = {}) {
         bootId: config.bootId,
         sequence,
         agentVersion: config.agentVersion,
-        observedAt: now().toISOString(),
         health,
       };
       try {
@@ -163,7 +269,11 @@ export function createHostAgent(configInput, dependencies = {}) {
         if (result.workerId && result.workerId !== config.hostId) {
           return { accepted: false, state: 'DEGRADED', retryable: false, errorCode: 'WORKER_ID_MISMATCH' };
         }
-        return { accepted: true, state: 'ACTIVE', sequence };
+        const credentialRotated = result.credentialRotated === true;
+        if (credentialRotated && rotationStore?.write) {
+          try { await rotationStore.write(now().toISOString()); } catch { /* retried on next cycle */ }
+        }
+        return { accepted: true, state: 'ACTIVE', sequence, credentialRotated };
       } catch {
         return { accepted: false, state: 'DEGRADED', retryable: true, errorCode: 'NETWORK_UNAVAILABLE' };
       }
@@ -189,13 +299,19 @@ export async function runHostAgent({ configPath, stateDir, credentialPath, signa
   const agent = createHostAgent(config, {
     tokenProvider: createCredentialFileProvider(credentialPath),
     sequenceStore: createFileSequenceStore(stateDir),
+    rotationStore: createFileCredentialRotationStore(stateDir),
   });
   let backoffMs = 2000;
   while (!signal?.aborted) {
+    const rotation = await agent.rotateCredentialIfDue();
+    if (rotation.rotated) {
+      log(JSON.stringify({ event: 'host.credential.rotation_staged', hostId, expiresAt: rotation.credentialExpiresAt }));
+    }
     const result = await agent.heartbeat();
     log(JSON.stringify({
       event: result.accepted ? 'host.heartbeat.accepted' : 'host.heartbeat.degraded',
       hostId, sequence: result.sequence, state: result.state, errorCode: result.errorCode,
+      credentialRotated: result.credentialRotated === true,
     }));
     const delay = result.accepted ? 30000 : backoffMs;
     backoffMs = result.accepted ? 2000 : Math.min(backoffMs * 2, 30000);
@@ -206,10 +322,7 @@ export async function runHostAgent({ configPath, stateDir, credentialPath, signa
 async function main() {
   const configPath = process.env.UBUNTU_TIME_CONFIG || '/etc/ubuntu-time/agent.json';
   const stateDir = process.env.UBUNTU_TIME_STATE_DIR || '/var/lib/ubuntu-time';
-  const credentialPath = process.env.UBUNTU_TIME_CREDENTIAL_PATH ||
-    (process.env.CREDENTIALS_DIRECTORY
-      ? join(process.env.CREDENTIALS_DIRECTORY, 'host-token')
-      : '/run/credentials/ubuntu-time-agent.service/host-token');
+  const credentialPath = process.env.UBUNTU_TIME_CREDENTIAL_PATH || join(stateDir, 'host-token');
   const controller = new AbortController();
   process.once('SIGTERM', () => controller.abort());
   process.once('SIGINT', () => controller.abort());
