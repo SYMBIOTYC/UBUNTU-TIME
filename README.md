@@ -32,8 +32,7 @@ The Ubuntu host uses the Cloud-Compute Worker Registry, not GROUP's Windows Clou
 
 ## Host agent implementation
 
-Branch: [feature/ubuntu-time-host-agent](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/feature/ubuntu-time-host-agent)
-
+Merged to [main](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main):
 - Host ID is persisted and cannot silently change after enrollment.
 - Heartbeat sequence is persisted and monotonic.
 - Heartbeat interval: 30 seconds.
@@ -52,13 +51,13 @@ Branch: [feature/ubuntu-time-host-agent](https://github.com/SYMBIOTYC/UBUNTU-TIM
 
 ## Cloudflare desktop ingress (staged)
 
-- Access application: `SYMBIOTYC Ubuntu Remote Desktop`, domain `desktop.symbiotyc.net`, application ID `8246e79f-0b97-455e-8d32-9a806eb171eb`.
-- Access policy currently allows only the SYMBIOTYC account owner; session duration 12 hours; binding cookie enabled.
+- Access application: `SYMBIOTYC Ubuntu Remote Desktop`, domain `desktop.symbiotyc.net`, app ID `8246e79f-0b97-455e-8d32-9a806eb171eb`.
+- Policy allows only the SYMBIOTYC account owner; session lifetime 12 hours and binding cookie enabled.
 - Remote-managed Tunnel: `ubuntu-time-desktop`, ID `cd8976fa-3b65-4adc-aafd-19a75adee20a`.
-- Tunnel configuration deliberately contains only a fallback `http_status:404`; the Tunnel is inactive with zero connectors.
-- No `desktop.symbiotyc.net` DNS record has been created. No noVNC origin route is active.
+- Tunnel ingress version 2 is configured for `desktop.symbiotyc.net` → `http://127.0.0.1:6080`, with required Access JWT validation (the app's audience) and a final 404 fallback.
+- Tunnel is inactive with zero connectors; no `desktop.symbiotyc.net` DNS record has been created.
 
-This is a protected staging boundary, not a live remote desktop.
+This is a protected staging route, not a live remote desktop.
 
 ## Current status
 
@@ -67,10 +66,10 @@ This is a protected staging boundary, not a live remote desktop.
 - [x] Architecture, Runner, Cloudflare and recovery runbooks.
 - [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 12.
 - [x] Production Registry E2E including credential rotation and sequence fencing.
-- [x] Dedicated Cloudflare Access app and inactive, 404-only named Tunnel staged.
+- [x] Dedicated Cloudflare Access app and Tunnel origin route staged with origin-side Access JWT validation.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
 - [ ] Install/enable the host agent and cloudflared through an authorized host management channel.
-- [ ] Add the desktop DNS record and configure the Tunnel's loopback noVNC origin route.
+- [ ] Create the desktop DNS record and activate the Tunnel connector.
 - [ ] Test noVNC/WebSocket reconnect and user integration continuity on the real host.
 - [ ] Run A → B → C Runner rotation while user services and existing connections remain live.
 
