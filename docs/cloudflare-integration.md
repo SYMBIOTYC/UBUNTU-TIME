@@ -46,12 +46,12 @@ Do not create another Worker/Durable Object lease authority for the same Ubuntu 
 - State: inactive; zero connectors
 - DNS: no `desktop.symbiotyc.net` record yet
 
-The Tunnel credential is secret and must be transferred directly to the actual host through its approved management channel. Never place it in Git, Actions logs, artifacts or chat. The intended origin port 6080 is served by the host-owned noVNC/websockify service installed by [Persistent desktop installation](persistent-desktop-installation.md).
+The Tunnel credential is secret and must be transferred directly to the actual host through its approved management channel. Never place it in Git, Actions logs, artifacts or chat. The host-side installer and service are documented in [Cloudflare Tunnel connector installation](cloudflared-connector-installation.md). The intended origin port 6080 is served by the host-owned noVNC/websockify service installed by [Persistent desktop installation](persistent-desktop-installation.md).
 
 ## Activate only after a real host is enrolled
 
-1. Install `cloudflared` as a host-owned systemd service on the persistent Ubuntu host.
-2. Deliver the Tunnel credential directly to the host through the authorized management channel and start the connector.
+1. Deliver the Tunnel credential directly to the enrolled host through the authorized management channel as `/etc/cloudflared/ubuntu-time-desktop/token` (root:cloudflared, mode `0640`).
+2. Run `scripts/install-cloudflared-connector.sh`; it installs `cloudflared` from Cloudflare's signed apt repository and enables the host-owned `ubuntu-time-cloudflared.service`.
 3. Install the host-owned desktop stack using [Persistent desktop installation](persistent-desktop-installation.md); verify noVNC/websockify listens on loopback port 6080 and raw RFB/VNC remains loopback-only and authenticated.
 4. Add the proxied CNAME `desktop.symbiotyc.net` → `cd8976fa-3b65-4adc-aafd-19a75adee20a.cfargotunnel.com`.
 5. Verify Access login, origin-side JWT validation, HTTPS/WSS upgrade and WebSocket reconnect.
