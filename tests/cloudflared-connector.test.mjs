@@ -33,6 +33,9 @@ test('connector installer fails closed without token, supported CLI and healthy 
   assert.match(script, /TOKEN_FILE="\$TOKEN_DIR\/token"/);
   assert.match(script, /\[\[ -f "\$TOKEN_FILE" && ! -L "\$TOKEN_FILE" && -s "\$TOKEN_FILE" \]\]/);
   assert.match(script, /additional hard links/);
+  assert.match(script, /parent_mode/);
+  assert.match(script, /chown root:root "\$TOKEN_DIR"/);
+  assert.match(script, /chmod 0700 "\$TOKEN_DIR"/);
   assert.match(script, /mktemp \/usr\/share\/keyrings/);
   assert.match(script, /mv -f "\$keyring_tmp" "\$KEYRING_FILE"/);
   assert.match(script, /mv -f "\$source_tmp" "\$APT_SOURCE"/);
