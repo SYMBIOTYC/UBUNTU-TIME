@@ -24,7 +24,7 @@ test('Xvfb runs a protected local display without listening on TCP', async () =>
   const launcher = await read('scripts/run-xvfb.sh');
   assert.match(service, /User=ubuntu-desktop/);
   assert.match(service, /ExecStart=.*run-xvfb\.sh/);
-  assert.match(launcher, /Xvfb :0/);
+  assert.match(launcher, /Xvfb \":99\"/);
   assert.match(launcher, /-nolisten tcp/);
   assert.match(launcher, /-auth/);
   assert.doesNotMatch(launcher, /-ac(\s|$)/);
@@ -39,7 +39,7 @@ test('desktop session and browser use persistent host-owned state', async () => 
   assert.match(browser, /User=ubuntu-desktop/);
   assert.match(browser, /After=ubuntu-time-desktop\.service/);
   assert.match(browser, /PartOf=ubuntu-time-desktop\.service/);
-  assert.match(launcher, /browser-profile/);
+  assert.match(launcher, /chromium-profile/);
   assert.match(launcher, /--user-data-dir/);
   assert.doesNotMatch(launcher, /--no-sandbox/);
 });
