@@ -43,21 +43,38 @@ Branch: [feature/ubuntu-time-host-agent](https://github.com/SYMBIOTYC/UBUNTU-TIM
 - Host agent never executes remote shell commands and never calls systemctl/kill/reboot or stops user workloads.
 - systemd template runs as a dedicated ubuntu-time user with a private state directory.
 
-Worker Registry implementation: [CLOUD-COMPUTE PR #40](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/pull/40). It is a draft and is not merged or deployed. Production D1 migration and Worker rollout remain gated on review, full CI and a verified host enrollment path.
+## Production control plane
+
+- [CLOUD-COMPUTE PR #40](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/pull/40) merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
+- Worker Registry D1 migration `0005_worker_host_heartbeat_lease` applied on January 1, 2027.
+- Cloudflare `symbiotyc-cloud-control-plane` Worker version 12 deployed at 100%, preserving the existing OIDC and D1 bindings.
+- [Production E2E #53126100175](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/actions/runs/53126100175) passed registration, 120-second host-presence lease, sequence fencing, staged credential rotation, old-key rejection and replay rejection. The isolated test worker and both test credentials were revoked.
+
+## Cloudflare desktop ingress (staged)
+
+- Access application: `SYMBIOTYC Ubuntu Remote Desktop`, domain `desktop.symbiotyc.net`, application ID `8246e79f-0b97-455e-8d32-9a806eb171eb`.
+- Access policy currently allows only the SYMBIOTYC account owner; session duration 12 hours; binding cookie enabled.
+- Remote-managed Tunnel: `ubuntu-time-desktop`, ID `cd8976fa-3b65-4adc-aafd-19a75adee20a`.
+- Tunnel configuration deliberately contains only a fallback `http_status:404`; the Tunnel is inactive with zero connectors.
+- No `desktop.symbiotyc.net` DNS record has been created. No noVNC origin route is active.
+
+This is a protected staging boundary, not a live remote desktop.
 
 ## Current status
 
 - [x] Runner/host continuity policy and tests.
 - [x] Host heartbeat client, persisted host identity/sequence, systemd unit template and safe credential rotation client.
 - [x] Architecture, Runner, Cloudflare and recovery runbooks.
-- [ ] Merge the Worker Registry extension after complete API/schema CI and review.
-- [ ] Apply the additive Worker Registry migration and deploy the matching Worker.
+- [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 12.
+- [x] Production Registry E2E including credential rotation and sequence fencing.
+- [x] Dedicated Cloudflare Access app and inactive, 404-only named Tunnel staged.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
-- [ ] Provision the host's Cloudflare Tunnel, DNS hostname and dedicated Access policy.
+- [ ] Install/enable the host agent and cloudflared through an authorized host management channel.
+- [ ] Add the desktop DNS record and configure the Tunnel's loopback noVNC origin route.
 - [ ] Test noVNC/WebSocket reconnect and user integration continuity on the real host.
 - [ ] Run A → B → C Runner rotation while user services and existing connections remain live.
 
-**No persistent Ubuntu VM is currently verified or enrolled.** The current work prepares the host agent and control-plane contracts; it does not claim that an always-on desktop or public remote-desktop endpoint is live.
+**No persistent Ubuntu VM is currently verified or enrolled.** The control plane and edge protection are deployed/staged, but the desktop itself is not live.
 
 ## Local verification
 
@@ -67,4 +84,4 @@ Node.js 22 or newer:
 node --test tests/*.test.mjs
 ~~~
 
-These tests prove local policy and agent behavior, not VM provisioning, Cloudflare deployment or end-to-end availability.
+These tests prove local policy and agent behavior, not VM provisioning, Cloudflare connector availability or end-to-end desktop continuity.
