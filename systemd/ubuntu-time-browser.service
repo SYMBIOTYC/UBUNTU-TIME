@@ -1,0 +1,33 @@
+[Unit]
+Description=SYMBIOTYC Persistent Chromium Browser Profile
+Requires=ubuntu-time-desktop.service
+After=ubuntu-time-desktop.service
+PartOf=ubuntu-time-desktop.service
+
+[Service]
+Type=simple
+User=ubuntu-desktop
+Group=ubuntu-desktop
+Environment=HOME=/home/ubuntu-desktop
+Environment=DISPLAY=:99
+Environment=XAUTHORITY=/home/ubuntu-desktop/.Xauthority
+Environment=UBUNTU_TIME_BROWSER_PROFILE=/home/ubuntu-desktop/snap/chromium/common/chromium-profile
+WorkingDirectory=/home/ubuntu-desktop
+RuntimeDirectory=ubuntu-time-browser
+RuntimeDirectoryMode=0700
+Environment=XDG_RUNTIME_DIR=/run/ubuntu-time-browser
+ExecStart=/usr/bin/dbus-run-session -- /usr/local/libexec/ubuntu-time-launch-browser
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu-desktop
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

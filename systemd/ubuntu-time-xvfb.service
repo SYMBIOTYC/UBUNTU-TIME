@@ -1,0 +1,26 @@
+[Unit]
+Description=SYMBIOTYC Persistent Ubuntu Virtual Display
+Wants=network.target
+Before=ubuntu-time-desktop.service
+
+[Service]
+Type=simple
+User=ubuntu-desktop
+Group=ubuntu-desktop
+Environment=DISPLAY=:99
+Environment=XAUTHORITY=/home/ubuntu-desktop/.Xauthority
+ExecStart=/usr/local/libexec/ubuntu-time-run-xvfb
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu-desktop
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

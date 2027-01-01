@@ -76,6 +76,8 @@ These resources provide a protected staging boundary, not a working remote deskt
 
 The display server, window manager, browser and VNC/WebSocket bridge are started by host-owned systemd units. Browser profile and application state live on persistent host-owned storage.
 
+The implementation in `scripts/install-persistent-desktop.sh` installs separate units: `ubuntu-time-xvfb`, `ubuntu-time-desktop`, `ubuntu-time-browser`, `ubuntu-time-vnc` and `ubuntu-time-novnc`. Xvfb uses display `:99` with X11 TCP disabled. Chromium uses a persistent profile under the desktop user's home. VNC and noVNC listen only on `127.0.0.1:5900` and `127.0.0.1:6080`. The VNC password is stored under `/etc/ubuntu-time-desktop`, separate from host-agent configuration. See [Persistent desktop installation](persistent-desktop-installation.md).
+
 noVNC is intended to be served through `https://desktop.symbiotyc.net` and a Tunnel route to loopback websockify. Raw RFB/VNC remains loopback-only and authenticated. The same host/display must survive Runner replacement. Actual browser reconnect still requires a real host and E2E validation.
 
 ## User integration persistence
@@ -111,7 +113,8 @@ A host replacement cannot inherit RAM, kernel state, live process handles or est
 - [x] Registry E2E including safe key rotation and sequence fencing passed.
 - [x] Dedicated Access app and inactive 404-only Tunnel staged.
 - [ ] Real persistent Ubuntu host provisioned/enrolled.
-- [ ] Agent and Tunnel connector installed on that host.
+- [ ] Agent and desktop stack installed and verified on that host.
+- [ ] Tunnel connector installed on that host.
 - [ ] DNS record and noVNC origin route activated.
 - [ ] Browser reconnect and user integrations verified.
 - [ ] A → B → C Runner rotation confirmed on live host with no user-service interruption.

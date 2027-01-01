@@ -1,12 +1,12 @@
 # Host agent installation contract
 
-Status: installation runbook only. No persistent Ubuntu host is currently enrolled or verified.
+Status: control plane and desktop installer are implemented. No persistent Ubuntu host is currently enrolled or verified.
 
 ## Production dependencies already deployed
 
 - Cloud-Compute Worker Registry PR #40 merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
 - D1 migration `0005_worker_host_heartbeat_lease` is applied.
-- Cloudflare Worker `symbiotyc-cloud-control-plane` version 12 is live.
+- Cloudflare Worker `symbiotyc-cloud-control-plane` version 13 is live.
 - Production E2E [#53126100175](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/actions/runs/53126100175) passed heartbeat, 120-second host presence, sequence fencing and staged credential rotation.
 - Access app `SYMBIOTYC Ubuntu Remote Desktop` and inactive 404-only Tunnel `ubuntu-time-desktop` have been staged for `desktop.symbiotyc.net`.
 
@@ -71,6 +71,28 @@ The systemd unit creates the state directory with mode `0700`. Credential update
 Access app `desktop.symbiotyc.net` is staged with owner-only policy. Tunnel `ubuntu-time-desktop` is created but inactive and configured to return 404. No DNS record or connector exists yet.
 
 After the real host is available, secure delivery of the Tunnel credential and the noVNC origin mapping must be carried out over the authorized host-management channel. Never put Tunnel tokens in repository content, logs, artifacts or chat.
+
+## Persistent desktop stack
+
+The companion desktop installer is documented in [Persistent desktop installation](persistent-desktop-installation.md).
+
+After the host is securely enrolled and its agent credentials are installed, the desktop stack can be installed independently:
+
+~~~bash
+sudo git clone https://github.com/SYMBIOTYC/UBUNTU-TIME.git /opt/ubuntu-time
+sudo bash /opt/ubuntu-time/scripts/install-persistent-desktop.sh
+~~~
+
+The installer is limited to Ubuntu Server 24.04. It creates a separate `ubuntu-desktop` account and installs five host-owned units:
+- `ubuntu-time-xvfb.service` — display `:99`, X11 TCP disabled;
+- `ubuntu-time-desktop.service` — XFCE session;
+- `ubuntu-time-browser.service` — Chromium with a persistent Snap profile;
+- `ubuntu-time-vnc.service` — password-protected VNC bound to loopback port 5900;
+- `ubuntu-time-novnc.service` — websockify/noVNC bound to loopback port 6080.
+
+The VNC password is stored separately at `/etc/ubuntu-time-desktop/vnc.pass`. It is not shared with `ubuntu-time-agent`. The installer verifies that all five services are active, that both ports are listening on loopback and that the noVNC page responds over local HTTP. It does not configure DNS or start `cloudflared`.
+
+The systemd units and desktop account are independent from the host agent and all user application services. Runner replacement has no authority to restart or stop them.
 
 ## Agent safety boundary
 

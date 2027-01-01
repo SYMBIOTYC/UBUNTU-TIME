@@ -1,5 +1,19 @@
 # Operations and recovery
 
+## Persistent desktop service operations
+
+The desktop stack is installed from [Persistent desktop installation](persistent-desktop-installation.md). Its lifecycle is host-owned and separate from the agent and Runner.
+
+Check unit state:
+
+~~~bash
+systemctl is-active ubuntu-time-xvfb ubuntu-time-desktop ubuntu-time-browser ubuntu-time-vnc ubuntu-time-novnc
+ss -ltnp | grep -E '127\.0\.0\.1:(5900|6080)'
+curl --fail --silent --show-error http://127.0.0.1:6080/vnc.html -o /dev/null
+~~~
+
+If one unit fails, inspect only that service's journal. Do not stop the entire desktop stack during ordinary Runner rotation. Do not open VNC/RFB to a public interface.
+
 ## Normal Runner rotation
 
 1. Verify the Runner's exact GitHub OIDC identity and workflow reference.
