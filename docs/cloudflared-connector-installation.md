@@ -18,6 +18,7 @@ The Access application and remote-managed Tunnel config are staged. This does no
 - Enrolled Ubuntu Server 24.04 host.
 - Desktop stack installed and active: ubuntu-time-xvfb, ubuntu-time-desktop, ubuntu-time-browser, ubuntu-time-vnc, ubuntu-time-novnc.
 - Local noVNC responds at http://127.0.0.1:6080/vnc.html.
+- Outbound DNS and TCP/UDP port 7844 are allowed to Cloudflare Tunnel endpoints; outbound TCP/443 is allowed for Access JWT validation.
 - A one-time Tunnel token delivered directly to that host through its authorized management channel.
 
 ## Secret delivery
@@ -40,6 +41,8 @@ After placing the token at the path above:
 ~~~bash
 sudo bash /opt/ubuntu-time/scripts/install-cloudflared-connector.sh
 ~~~
+
+The connector is outbound-only. Do not open inbound firewall ports. Cloudflare Tunnel uses outbound TCP or UDP 7844 (HTTP/2 or QUIC); the staged Access JWT origin check also needs outbound TCP/443 to the Access team endpoint. See [Cloudflare connectivity pre-checks](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/troubleshoot-tunnels/connectivity-prechecks/) and [Tunnel firewall requirements](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/).
 
 The installer:
 1. checks Ubuntu 24.04, root, systemd, apt, curl, ss and dpkg;
