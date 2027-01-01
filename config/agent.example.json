@@ -1,4 +1,5 @@
 {
-  "controlPlaneUrl": "https://ubuntu-time-control.example.invalid",
+  "controlPlaneUrl": "https://symbiotyc-cloud-control-plane.vladyslavchaplygin.workers.dev",
+  "hostId": "registered-ubuntu-host-01",
   "agentVersion": "0.1.0"
 }
