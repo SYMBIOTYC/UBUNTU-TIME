@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 
 const HOST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const WORKER_CREDENTIAL_PATTERN = /^swk_[A-Za-z0-9_-]{43}$/;
 
 export function validateHostAgentConfig(config) {
   if (!config || typeof config !== 'object') throw new TypeError('Invalid host agent config');
@@ -17,7 +18,7 @@ export function validateHostAgentConfig(config) {
     throw new TypeError('controlPlaneUrl must not contain credentials, query, or fragment');
   }
   if (typeof config.hostId !== 'string' || !HOST_ID_PATTERN.test(config.hostId)) {
-    throw new TypeError('hostId must be a stable safe identifier');
+    throw new TypeError('hostId must match the enrolled Worker Registry workerId');
   }
   if (typeof config.bootId !== 'string' || !config.bootId || config.bootId.length > 128) {
     throw new TypeError('bootId is required');
@@ -28,17 +29,24 @@ export function validateHostAgentConfig(config) {
   return { ...config, controlPlaneUrl: url.origin + url.pathname.replace(/\/$/, '') };
 }
 
-export async function readOrCreateHostId(stateDir) {
+export async function readOrCreateHostId(stateDir, requestedHostId) {
+  if (requestedHostId !== undefined &&
+      (typeof requestedHostId !== 'string' || !HOST_ID_PATTERN.test(requestedHostId))) {
+    throw new TypeError('requested host ID is invalid');
+  }
   await mkdir(stateDir, { recursive: true, mode: 0o700 });
   const file = join(stateDir, 'host-id');
   try {
     const existing = (await readFile(file, 'utf8')).trim();
     if (!HOST_ID_PATTERN.test(existing)) throw new Error('Persisted host ID is invalid');
+    if (requestedHostId && requestedHostId !== existing) {
+      throw new Error('Configured host ID does not match persisted host ID');
+    }
     return existing;
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const candidate = randomUUID();
+  const candidate = requestedHostId || randomUUID();
   try {
     const handle = await open(file, 'wx', 0o600);
     try { await handle.writeFile(candidate + '\n', 'utf8'); }
@@ -48,6 +56,9 @@ export async function readOrCreateHostId(stateDir) {
     if (error.code !== 'EEXIST') throw error;
     const existing = (await readFile(file, 'utf8')).trim();
     if (!HOST_ID_PATTERN.test(existing)) throw new Error('Persisted host ID is invalid');
+    if (requestedHostId && requestedHostId !== existing) {
+      throw new Error('Configured host ID does not match persisted host ID');
+    }
     return existing;
   }
 }
@@ -81,7 +92,7 @@ export function createCredentialFileProvider(credentialPath) {
   return {
     async read() {
       const token = (await readFile(credentialPath, 'utf8')).trim();
-      if (!/^[A-Za-z0-9_.-]{20,8192}$/.test(token)) throw new Error('HOST_CREDENTIAL_INVALID');
+      if (!WORKER_CREDENTIAL_PATTERN.test(token)) throw new Error('HOST_CREDENTIAL_INVALID');
       return token;
     },
   };
@@ -128,11 +139,10 @@ export function createHostAgent(configInput, dependencies = {}) {
         agentVersion: config.agentVersion,
         observedAt: now().toISOString(),
         health,
-        capabilities: ['persistent-host', 'desktop-session', 'cloudflare-tunnel'],
       };
       try {
         const response = await fetchImpl(
-          config.controlPlaneUrl + '/v1/hosts/' + encodeURIComponent(config.hostId) + '/heartbeat',
+          config.controlPlaneUrl + '/v1/registry/heartbeat',
           {
             method: 'POST',
             headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
@@ -143,8 +153,15 @@ export function createHostAgent(configInput, dependencies = {}) {
         if (response.status === 401 || response.status === 403) {
           return { accepted: false, state: 'DEGRADED', retryable: true, errorCode: 'AUTH_REJECTED' };
         }
+        if (response.status === 409) {
+          return { accepted: false, state: 'DEGRADED', retryable: true, errorCode: 'HEARTBEAT_FENCED' };
+        }
         if (!response.ok) {
           return { accepted: false, state: 'DEGRADED', retryable: true, errorCode: 'CONTROL_PLANE_UNAVAILABLE' };
+        }
+        const result = await response.json().catch(() => ({}));
+        if (result.workerId && result.workerId !== config.hostId) {
+          return { accepted: false, state: 'DEGRADED', retryable: false, errorCode: 'WORKER_ID_MISMATCH' };
         }
         return { accepted: true, state: 'ACTIVE', sequence };
       } catch {
@@ -164,7 +181,7 @@ function sleep(ms, signal) {
 
 export async function runHostAgent({ configPath, stateDir, credentialPath, signal, log = console.log }) {
   const rawConfig = JSON.parse(await readFile(configPath, 'utf8'));
-  const hostId = await readOrCreateHostId(stateDir);
+  const hostId = await readOrCreateHostId(stateDir, rawConfig.hostId);
   const bootId = (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim();
   const config = validateHostAgentConfig({
     ...rawConfig, hostId, bootId, agentVersion: rawConfig.agentVersion || '0.1.0',
