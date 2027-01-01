@@ -42,7 +42,8 @@ if ! id "$DESKTOP_USER" >/dev/null 2>&1; then
 fi
 install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" -m 0700 \
   "$DESKTOP_HOME" "$DESKTOP_HOME/snap/chromium/common/chromium-profile" "$DESKTOP_HOME/.config"
-install -d -o root -g root -m 0750 "$CONFIG_DIR" /usr/local/libexec
+install -d -o root -g "$DESKTOP_USER" -m 0750 "$CONFIG_DIR"
+install -d -o root -g root -m 0755 /usr/local/libexec
 install -o root -g root -m 0755 "$REPO_ROOT/scripts/run-xvfb.sh" /usr/local/libexec/ubuntu-time-run-xvfb
 install -o root -g root -m 0755 "$REPO_ROOT/scripts/launch-persistent-browser.sh" /usr/local/libexec/ubuntu-time-launch-browser
 for unit in \
