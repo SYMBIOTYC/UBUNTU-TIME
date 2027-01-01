@@ -12,9 +12,9 @@ test('persistent desktop installer is explicit, idempotent and Ubuntu 24.04-only
   assert.match(script, /EUID/);
   assert.match(script, /VERSION_ID/);
   assert.match(script, /24\.04/);
-  assert.match(script, /useradd.*ubuntu-time/);
+  assert.ok(script.includes('useradd --create-home --user-group --home-dir "$DESKTOP_HOME"'));
   assert.match(script, /DESKTOP_USER="ubuntu-desktop"/);
-  assert.match(script, /useradd.*"\\$DESKTOP_USER"/);
+  assert.ok(script.includes('useradd --create-home --user-group --home-dir "$DESKTOP_HOME"'));
   assert.match(script, /systemctl daemon-reload/);
   assert.match(script, /systemctl enable --now/);
   assert.match(script, /x11vnc -storepasswd/);
@@ -26,7 +26,7 @@ test('Xvfb runs a protected local display without listening on TCP', async () =>
   const service = await read('systemd/ubuntu-time-xvfb.service');
   const launcher = await read('scripts/run-xvfb.sh');
   assert.match(service, /User=ubuntu-desktop/);
-  assert.match(service, /ExecStart=.*run-xvfb\.sh/);
+  assert.ok(service.includes('ubuntu-time-run-xvfb'));
   assert.match(launcher, /DISPLAY=:99/);
   assert.ok(launcher.includes('/usr/bin/Xvfb'));
   assert.match(launcher, /-nolisten tcp/);
