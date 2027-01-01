@@ -49,7 +49,7 @@ The system has two independent lifecycles:
 
 - Cloud-Compute PR #40 merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
 - D1 migration `0005_worker_host_heartbeat_lease` applied on 2027-01-01.
-- Cloudflare Worker `symbiotyc-cloud-control-plane` version 12 deployed at 100%.
+- Cloudflare Worker `symbiotyc-cloud-control-plane` version 13 deployed at 100%.
 - Production E2E #53126100175 proved registration, 120-second host presence, sequence fencing, pending credential rotation, old-key revocation and replay rejection.
 - Temporary E2E worker records were revoked and no active worker credential/lease remains.
 
