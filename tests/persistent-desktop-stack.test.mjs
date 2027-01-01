@@ -13,7 +13,8 @@ test('persistent desktop installer is explicit, idempotent and Ubuntu 24.04-only
   assert.match(script, /VERSION_ID/);
   assert.match(script, /24\.04/);
   assert.match(script, /useradd.*ubuntu-time/);
-  assert.match(script, /useradd.*ubuntu-desktop/);
+  assert.match(script, /DESKTOP_USER="ubuntu-desktop"/);
+  assert.match(script, /useradd.*"\\$DESKTOP_USER"/);
   assert.match(script, /systemctl daemon-reload/);
   assert.match(script, /systemctl enable --now/);
   assert.match(script, /x11vnc -storepasswd/);
