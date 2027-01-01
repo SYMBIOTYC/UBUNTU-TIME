@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 DISPLAY=:0
-XAUTHORITY=/var/lib/ubuntu-time-desktop/.Xauthority
+XAUTHORITY=/home/ubuntu-desktop/.Xauthority
 SCREEN=1920x1080x24
 mkdir -p "$(dirname "$XAUTHORITY")"
 chmod 0700 "$(dirname "$XAUTHORITY")"
