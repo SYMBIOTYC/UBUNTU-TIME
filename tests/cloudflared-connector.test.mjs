@@ -25,7 +25,8 @@ test('connector installer fails closed without token, supported CLI and healthy 
   assert.match(script, /EUID/);
   assert.match(script, /VERSION_ID/);
   assert.match(script, /24\.04/);
-  assert.match(script, /ubuntu-time-desktop\/token/);
+  assert.match(script, /TOKEN_DIR="\/etc\/cloudflared\/ubuntu-time-desktop"/);
+  assert.match(script, /TOKEN_FILE="\$TOKEN_DIR\/token"/);
   assert.match(script, /\[\[ -s "\$TOKEN_FILE" \]\]/);
   assert.match(script, /2025\.4\.0/);
   assert.match(script, /dpkg --compare-versions/);
@@ -35,7 +36,8 @@ test('connector installer fails closed without token, supported CLI and healthy 
   assert.match(script, /127\.0\.0\.1:20241\/ready/);
   assert.match(script, /chmod 0640 "\$TOKEN_FILE"/);
   assert.match(script, /chown root:cloudflared "\$TOKEN_FILE"/);
-  assert.match(script, /systemctl enable --now ubuntu-time-cloudflared\.service/);
+  assert.match(script, /UNIT_NAME="ubuntu-time-cloudflared\.service"/);
+  assert.match(script, /systemctl enable --now "\$UNIT_NAME"/);
   assert.doesNotMatch(script, /systemctl\s+(stop|restart|disable)\s+(ubuntu-time-agent|ubuntu-time-desktop|ubuntu-time-browser|ubuntu-time-vnc|ubuntu-time-novnc|docker|postgresql)/);
   assert.doesNotMatch(script, /cat "\$TOKEN_FILE"|echo .*TOKEN_FILE/);
   assert.doesNotMatch(script, /0\.0\.0\.0:(5900|6080|20241)/);
@@ -44,7 +46,7 @@ test('connector installer fails closed without token, supported CLI and healthy 
 test('cloudflared installer and service never expose raw VNC or a tunnel token in process arguments', async () => {
   const script = await read('scripts/install-cloudflared-connector.sh');
   const unit = await read('systemd/ubuntu-time-cloudflared.service');
-  assert.ok(unit.includes('--token-file /etc/cloudflared/ubuntu-time-desktop.token'));
+  assert.ok(unit.includes('--token-file /etc/cloudflared/ubuntu-time-desktop/token'));
   assert.ok(!unit.includes('--token '));
   assert.ok(!script.includes('TUNNEL_TOKEN='));
   assert.ok(!script.includes('--token '));
