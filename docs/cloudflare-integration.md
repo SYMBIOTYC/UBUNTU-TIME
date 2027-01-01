@@ -1,64 +1,93 @@
 # Cloudflare integration
 
-**Status:** design and component mapping recorded. No Ubuntu-specific Tunnel, DNS hostname or Access application has been provisioned for a real host.
+**Status:** Worker Registry control plane is deployed and verified. The dedicated desktop Access app and remote-managed Tunnel are staged. No persistent Ubuntu host or desktop DNS route is active yet.
 
 ## Existing control plane
 
-The Ubuntu host uses the existing Cloud-Compute Worker Registry Worker:
+Ubuntu hosts use the existing Cloud-Compute Worker Registry Worker:
 
 https://symbiotyc-cloud-control-plane.vladyslavchaplygin.workers.dev
 
-The Registry already issues per-worker swk_ credentials, validates them for POST /v1/registry/heartbeat, and records worker identity. The proposed PR in SYMBIOTYC/CLOUD-COMPUTE#40 adds bounded host metadata, a 120-second host-presence lease, fencing by monotonic sequence and host credential rotation. It is not merged or deployed yet.
+Production deployment:
+- [CLOUD-COMPUTE PR #40](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/pull/40) merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
+- D1 database `symbiotyc-control-state`, migration `0005_worker_host_heartbeat_lease` applied on January 1, 2027.
+- Cloudflare Worker `symbiotyc-cloud-control-plane` version 12 deployed at 100%.
+- Existing GitHub OIDC trust bindings and D1 `STATE_DB` binding were preserved.
+- [Production E2E #53126100175](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/actions/runs/53126100175) passed worker registration, heartbeat, 120-second host-presence TTL, monotonic sequence fencing, staged key rotation, previous-key revocation and replay rejection. The temporary probe worker and credentials were revoked after the test.
 
-Do not create another Worker/Durable Object lease authority for the same host. Worker Registry owns worker identity and host presence. The host agent is the client. UBUNTU-RUNNER retains its own GitHub OIDC trust for CI and control-plane administration.
+Do not create another Worker/Durable Object lease authority for the same Ubuntu host. Worker Registry owns worker identity and host presence. The host agent is the client. UBUNTU-RUNNER retains a separate GitHub OIDC identity for CI and control-plane administration.
 
 ## Data path
 
-1. Host agent sends authenticated HTTPS heartbeats directly to Worker Registry every 30 seconds.
-2. Worker Registry stores boot ID, sequence, agent version, health JSON and host presence expiry.
-3. Expired host presence makes the host ineligible for new compute tasks. It does not send host shutdown or workload stop commands.
-4. Credential renewal is initiated by the host using its active Worker credential and activated by the next successful heartbeat with the pending credential.
+1. Host agent sends authenticated HTTPS heartbeats to Worker Registry every 30 seconds.
+2. Worker Registry stores boot ID, sequence, agent version, health JSON and host-presence expiry.
+3. Host-presence TTL is 120 seconds. Expired hosts become ineligible for new compute leases.
+4. Lease expiry never sends a host shutdown or workload-stop command.
+5. Credential renewal is initiated by the host using its active Worker credential. A pending replacement is activated only by the next successful heartbeat.
 
-The control-plane Access application already protects the Worker Registry hostname according to its current policy. Registry routes that are exempted from browser Access redirects still require a valid swk_ credential. Do not broaden the current Access policy to expose a desktop route.
+## Dedicated desktop Access application — staged
 
-## Stable desktop ingress
+- Application: `SYMBIOTYC Ubuntu Remote Desktop`
+- Application ID: `8246e79f-0b97-455e-8d32-9a806eb171eb`
+- Hostname: `desktop.symbiotyc.net`
+- Type: `self_hosted`
+- Session lifetime: 12 hours
+- Binding cookie: enabled
+- Policy: explicit allow for the SYMBIOTYC account owner only
+- Public/anonymous access: none
 
-When a real persistent host is available:
+The app is created, but no DNS record is present and no application origin is attached. Access protection alone does not create a working desktop.
 
-- install cloudflared as a host-owned systemd service;
-- create a named Tunnel and an authenticated service connector on that host;
-- route a dedicated hostname (for example, desktop.<verified-company-domain>) to the host's loopback noVNC/websockify listener;
-- create a dedicated Cloudflare Access self-hosted application for that exact hostname;
-- allow only the intended operator identity/group and service access policy;
-- require HTTPS/WSS and validate the authenticated browser session at the edge;
-- keep raw RFB/VNC bound to loopback and password protected;
-- never publish the Tunnel token or VNC password to Runner logs/artifacts.
+## Dedicated Cloudflare Tunnel — staged
 
-The actual hostname must use a DNS zone owned in this Cloudflare account; the example is not a created record.
+- Name: `ubuntu-time-desktop`
+- Tunnel UUID: `cd8976fa-3b65-4adc-aafd-19a75adee20a`
+- Config source: Cloudflare-managed
+- State: inactive, zero connectors
+- Current ingress: fallback `http_status:404` only
+- DNS: no `desktop.symbiotyc.net` record
+
+The tunnel object exists as a protected staging boundary. Its connector credential must be delivered directly to the real Ubuntu host through a secure host-management channel; it must not be copied to GitHub, Actions logs, artifacts or chat.
+
+## Activate only after a real host is enrolled
+
+Once an authorized persistent Ubuntu host is available:
+
+1. Install `cloudflared` as a host-owned systemd service.
+2. Deliver the Tunnel credential through the authorized host-management channel and start the connector.
+3. Configure the Tunnel route for `desktop.symbiotyc.net` → `http://127.0.0.1:<websockify-port>`.
+4. Keep raw RFB/VNC bound to loopback and password protected.
+5. Add the proxied CNAME DNS record `desktop.symbiotyc.net` → `<tunnel UUID>.cfargotunnel.com`.
+6. Ensure the Tunnel's origin-request Access validation uses the Access app audience and tenant team name.
+7. Test browser HTTPS/WSS authentication, WebSocket upgrade, noVNC reconnect and desktop persistence.
+8. Rotate UBUNTU-RUNNER A → B while checking host service uptime and open user integrations.
+
+Do not create the DNS record or a noVNC origin route before the real host exists. A hostname pointing at an inactive Tunnel would expose a non-working endpoint and confuse operational status.
 
 ## Host and connector resilience
 
-Multiple cloudflared connectors may improve connector/network resilience for the same persistent host. They do not provide compute HA: if the host OS, display or application process is lost, the connector cannot manufacture another desktop. That requires an application-aware standby/restore procedure.
+Multiple `cloudflared` connectors may improve network/connector resilience for the same host, but do not provide compute HA. If the Ubuntu OS, display or applications fail, a connector cannot create another desktop. That requires an application-aware standby/recovery process.
 
-Cloudflare Tunnel is outbound initiated; do not open public inbound SSH/VNC/RFB ports on the Ubuntu host. For SSH, use Access-protected SSH/WARP or a private-network policy.
+Cloudflare Tunnel is outbound initiated. Do not open public inbound SSH/VNC/RFB ports. For SSH, use Access-protected SSH/WARP or a private-network policy.
 
 ## Storage and coordination
 
-- Worker Registry's existing D1 is authoritative for worker identity/presence when PR #40 is merged and its migration is deployed.
-- Do not use Workers KV for a lease lock or host ownership.
-- Durable Objects are not needed for this first heartbeat/lease path because the current D1 Registry already owns the authoritative worker row and atomic conditional updates.
-- R2 may be used later for encrypted backups or application-specific checkpoints; it is not a mounted block disk or a RAM/process snapshot.
-- Workers Logs/Traces should redact query strings and never record bearer tokens, browser cookies or VNC credentials.
+- Worker Registry D1 remains the authority for worker identity, heartbeat and host-presence lease.
+- Do not use Workers KV for lease locking or host ownership.
+- Durable Objects are not needed for this heartbeat path; D1 conditional updates already provide the required row-level lease and sequence fencing.
+- R2 can hold encrypted backups/checkpoints later; it is not a block disk or a RAM/process/socket snapshot.
+- Workers Logs/Traces must not record bearer tokens, Tunnel credentials, cookies or VNC passwords.
 
-## Deployment gates
+## Remaining production acceptance
 
-Do not provision a desktop Tunnel before there is an actual host, hostname/domain and a protected noVNC endpoint. Before production:
-- merge and review the Worker Registry heartbeat/credential-rotation PR;
-- back up the Worker Registry D1 database;
-- apply its additive migration and deploy the matching Worker;
-- verify registration, heartbeat TTL, stale-sequence rejection and credential rotation;
-- enroll the persistent Ubuntu host with a secure one-time credential handoff;
-- create dedicated Tunnel + DNS + Access app/policy;
-- test WSS/noVNC and a real Runner A → B → C rotation against live user services.
+- [x] Registry PR merged, D1 migration applied, Worker v12 deployed.
+- [x] Registry heartbeat/rotation/fencing E2E passed.
+- [x] Access app created with owner-only policy.
+- [x] Tunnel object created with 404-only ingress and no connector.
+- [ ] Real persistent Ubuntu host provisioned and enrolled.
+- [ ] Host agent installed and verified through two or more heartbeats.
+- [ ] Tunnel connector active on the real host.
+- [ ] DNS and authenticated noVNC origin route configured.
+- [ ] Live desktop reconnect and Runner A → B → C continuity E2E passed.
 
-The disposable browser-session Broker and Windows CLOUD-PC Gateway remain separate systems.
+The disposable Browser Session Broker and Windows CLOUD-PC Gateway remain separate systems.
