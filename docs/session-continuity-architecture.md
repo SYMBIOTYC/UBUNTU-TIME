@@ -1,6 +1,6 @@
 # Ubuntu session continuity architecture
 
-**Status:** architecture and host-agent implementation are in a feature branch. A real persistent Ubuntu host, Cloudflare Tunnel and production host enrollment are not yet provisioned or verified.
+**Status:** agent and control-plane implementation are ready; the Worker Registry is deployed. Cloudflare Access and Tunnel are staged. A real persistent Ubuntu host is not yet provisioned or enrolled.
 
 ## Objective
 
@@ -17,7 +17,7 @@ The system has two independent lifecycles:
                          Cloudflare Edge
                 DNS + Access + Tunnel + TLS/WSS
                                 |
-                      stable hostname / WSS
+                      desktop.symbiotyc.net
                                 |
                   cloudflared systemd connector
                                 |
@@ -45,92 +45,73 @@ The system has two independent lifecycles:
                   no ownership of host processes
 ~~~
 
-## Component ownership
+## Production control plane
 
-| Component | Owns | Must not own |
-|---|---|---|
-| Persistent Ubuntu host | OS, disk, desktop, browser, user services, integrations, Tunnel connector | GitHub Actions job lifetime |
-| UBUNTU-TIME | Host identity policy, heartbeat agent, host lease health, maintenance/failover rules | User process tree, desktop lifecycle |
-| Cloud-Compute Worker Registry | Worker identity/credential, monotonic heartbeat sequence, host-presence lease and job admission | OS shutdown/reboot |
-| Cloudflare | Stable ingress, Access identity gate, Tunnel transport, Worker edge and telemetry | User processes/VM RAM |
-| UBUNTU-RUNNER | CI, builds, tests and bounded automation | User desktop, files, browser profile, DBs or Tunnel |
+- Cloud-Compute PR #40 merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
+- D1 migration `0005_worker_host_heartbeat_lease` applied on 2027-01-01.
+- Cloudflare Worker `symbiotyc-cloud-control-plane` version 12 deployed at 100%.
+- Production E2E #53126100175 proved registration, 120-second host presence, sequence fencing, pending credential rotation, old-key revocation and replay rejection.
+- Temporary E2E worker records were revoked and no active worker credential/lease remains.
 
-GROUP and CLOUD-PC have a separate Windows Cloud-PC session authority. Do not route Ubuntu host identity through the Windows Cloud-PC lease contract. The Ubuntu host uses the existing Cloud-Compute Worker Registry.
+## Cloudflare desktop ingress (staged)
 
-## Non-negotiable invariants
+- Access app `SYMBIOTYC Ubuntu Remote Desktop`, ID `8246e79f-0b97-455e-8d32-9a806eb171eb`, hostname `desktop.symbiotyc.net`, owner-only policy.
+- Named Tunnel `ubuntu-time-desktop`, ID `cd8976fa-3b65-4adc-aafd-19a75adee20a`.
+- Tunnel is inactive, has zero connectors and only returns 404.
+- DNS record for `desktop.symbiotyc.net` does not exist yet.
+
+These resources provide a protected staging boundary, not a working remote desktop.
+
+## Persistent host invariants
 
 - host_id remains stable through Runner generations.
 - host_generation changes only during an explicitly approved host replacement, not during Runner replacement.
-- Runner rotation does not call host shutdown/reboot, stop/restart user services, detach disks, kill desktop/browser processes, change Tunnel routes or remove user files.
-- Runner is never the parent process or systemd supervisor of Xfce, Chromium, websockify, databases, application services or integration workers.
-- User processes have independent host-owned systemd units, Docker/container lifecycles and persistent volumes.
-- The host agent only reports metrics, heartbeats and rotates its own credential. It does not execute remote shell commands.
-- Missing heartbeat degrades control-plane availability and prevents new task assignment; it never stops existing user workloads.
-- No second writable primary is allowed. A new host must be fenced by the authoritative Registry/lease plane before an app-level route is promoted.
-- A file checkpoint does not migrate RAM, kernel state, open process handles, live TCP sockets or established VNC/WebSocket sessions.
+- Runner rotation never shuts down/reboots host, restarts user services, detaches disks, kills desktop/browser processes, changes Tunnel routes or deletes user files.
+- Runner is never the parent process or systemd supervisor of Xfce, Chromium, websockify, databases or user application processes.
+- User processes have independent host-owned systemd units, container lifecycles and persistent volumes.
+- The host agent only reports health/heartbeats and rotates its credential. It does not execute remote shell commands.
+- Missing heartbeat degrades control-plane availability and blocks new task assignment; it never stops existing user workloads.
 
 ## Desktop and reconnect
 
-The display server, window manager, browser and VNC/WebSocket bridge are started by host-owned systemd units at boot. A browser profile is stored on the persistent host, not under Runner workspace or Actions artifacts.
+The display server, window manager, browser and VNC/WebSocket bridge are started by host-owned systemd units. Browser profile and application state live on persistent host-owned storage.
 
-noVNC should be served through a stable HTTPS hostname and WebSocket path routed by Cloudflare Tunnel to a loopback websockify listener. The raw VNC listener remains bound to loopback and requires authentication. Reopening the client connects to the same host/display, rather than discovering a new Runner URL.
-
-A network interruption may cause a client reconnect; it must not cause the desktop process to restart. Reconnect success must be verified with a real host before calling it production-ready.
+noVNC is intended to be served through `https://desktop.symbiotyc.net` and a Tunnel route to loopback websockify. Raw RFB/VNC remains loopback-only and authenticated. The same host/display must survive Runner replacement. Actual browser reconnect still requires a real host and E2E validation.
 
 ## User integration persistence
 
-Use stable hostnames/service discovery rather than ephemeral Runner IPs, job IDs or temporary noVNC URLs. Database files and application state stay on persistent host disks or appropriate managed databases. User credentials stay in a host secret store, not Runner logs, repository files or artifacts.
+Use stable hostnames/service discovery instead of ephemeral Runner IPs/job IDs. Database files and application state stay on persistent host storage or managed databases. Credentials stay in the host secret store, not Runner logs or artifacts.
 
-Applications should implement graceful restart and readiness semantics independently. UBUNTU-TIME will not infer that an application may be restarted merely because its host agent or Runner was replaced.
+## Host lease
 
-## Host heartbeat and lease
+Host heartbeat every 30 seconds; Worker Registry host-presence TTL 120 seconds. It is separate from per-job compute lease. Expiry prevents new compute assignment only. It never signals host shutdown or user workload stop.
 
-The current Cloud-Compute Worker Registry extension is proposed to store:
-- immutable Worker Registry workerId;
-- host boot ID;
-- monotonic heartbeat sequence;
-- agent version;
-- bounded health metrics;
-- host-presence expiry timestamp.
-
-The host agent sends a heartbeat every 30 seconds. Worker Registry host-presence lease TTL is 120 seconds. This is a control-plane presence record, distinct from per-job compute lease.
-
-If heartbeat expires:
-- mark the Worker/host unavailable for new compute leases;
-- surface a stale/DEGRADED state and alert;
-- keep host processes and connections running;
-- reconcile the same registered identity when communication returns.
-
-Credential rotation is scheduled at 20 days against a 30-day credential TTL. The Registry keeps the current key valid until a heartbeat authenticated by the pending key successfully promotes it.
+Credentials last 30 days; host agent stages rotation after 20 days. Pending credential is activated only by the next valid heartbeat and the old key is revoked only after successful promotion.
 
 ## Runner rotation protocol
 
 1. Runner A completes or is cancelled.
-2. A separate UBUNTU-RUNNER job B starts with a new OIDC identity.
-3. B accesses only control-plane/CI resources assigned to it.
-4. The Ubuntu host and ubuntu-time-agent.service continue without restart.
-5. Host ID, boot ID, disk, systemd unit state, Tunnel hostname and user services remain unchanged.
-6. Runner B exits; another job can repeat the cycle.
+2. Runner B starts with a new short-lived GitHub OIDC identity.
+3. B accesses only control-plane/CI tasks.
+4. Ubuntu host and host agent continue without restart.
+5. Host ID, boot ID, display, storage, Tunnel hostname and user services remain unchanged.
+6. Runner B exits; the process repeats.
 
-If a future operation needs to run on the host, it must use a separately authenticated, allowlisted host task protocol with a deadline, idempotency key, isolated task scope and no authority over user-service units. That remote task queue is not part of the current heartbeat agent.
+No remote shell/task execution API is included in the current heartbeat-only agent. Future host tasks require an authenticated allowlist, deadline, idempotency key, isolated task scope and no authority over user-service units.
 
 ## Host maintenance and disaster recovery
 
-Host maintenance is independent from Runner rotation. It requires:
-- an approved maintenance window;
-- application-consistent data replication/backup;
-- a replacement host ready in standby;
-- per-application health checks;
-- authoritative lease fencing of the old host;
-- an app-aware route cutover and rollback path.
+Host maintenance is independent from Runner rotation. It requires an approved window, application-consistent replication/backup, a validated standby, authoritative fencing, per-application readiness and rollback.
 
-A stable Cloudflare hostname does not keep an existing TCP/WebSocket/RFB connection alive when the host itself is lost. For near-zero service interruption, each application needs its own HA strategy, replicated state, reconnect semantics and redundancy. A generic VM swap cannot promise transparent process migration.
+A host replacement cannot inherit RAM, kernel state, live process handles or established TCP/WebSocket/VNC sockets. Zero interruption requires application-specific HA, replicated state and reconnect-aware clients; a generic VM replacement cannot promise that.
 
-## Explicitly rejected
+## Outstanding acceptance
 
-- Keeping GitHub Actions alive forever to host the user desktop.
-- Starting a fresh Ubuntu desktop every time a Runner lease expires.
-- Restarting the user VM as part of Runner renewal.
-- Treating a filesystem snapshot as a live process/socket snapshot.
-- Automatically stopping workloads when the host heartbeat is late.
-- Exposing passwordless VNC/RFB on a public interface.
+- [x] Worker Registry production API/schema deployed.
+- [x] Registry E2E including safe key rotation and sequence fencing passed.
+- [x] Dedicated Access app and inactive 404-only Tunnel staged.
+- [ ] Real persistent Ubuntu host provisioned/enrolled.
+- [ ] Agent and Tunnel connector installed on that host.
+- [ ] DNS record and noVNC origin route activated.
+- [ ] Browser reconnect and user integrations verified.
+- [ ] A → B → C Runner rotation confirmed on live host with no user-service interruption.
