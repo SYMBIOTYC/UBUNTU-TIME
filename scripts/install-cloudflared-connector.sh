@@ -30,8 +30,15 @@ command -v dpkg >/dev/null 2>&1 || fail "dpkg is required."
 [[ -f "$REPO_ROOT/systemd/ubuntu-time-cloudflared.service" ]] \
   || fail "Missing systemd/ubuntu-time-cloudflared.service."
 
-[[ -s "$TOKEN_FILE" ]] \
-  || fail "Tunnel token file is missing or empty: $TOKEN_FILE. Deliver it through the authorized host-management channel; its contents are never printed."
+[[ -d /etc/cloudflared && ! -L /etc/cloudflared ]] \
+  || fail "/etc/cloudflared must be a real directory, not a symlink."
+[[ -d "$TOKEN_DIR" && ! -L "$TOKEN_DIR" ]] \
+  || fail "Tunnel token directory must exist and must not be a symlink: $TOKEN_DIR."
+[[ -f "$TOKEN_FILE" && ! -L "$TOKEN_FILE" && -s "$TOKEN_FILE" ]] \
+  || fail "Tunnel token must be a non-empty regular file, not a symlink."
+token_links="$(stat -c '%h' "$TOKEN_FILE")"
+[[ "$token_links" -eq 1 ]] \
+  || fail "Tunnel token file must not have additional hard links."
 token_bytes="$(stat -c '%s' "$TOKEN_FILE")"
 [[ "$token_bytes" -ge 100 && "$token_bytes" -le 8192 ]] \
   || fail "Tunnel token file has an unexpected size; its contents were not displayed."
@@ -59,17 +66,23 @@ fi
 curl --fail --silent --show-error http://127.0.0.1:6080/vnc.html -o /dev/null \
   || fail "Local noVNC origin health check failed."
 
-install -d -o root -g root -m 0755 /usr/share/keyrings
+install -d -o root -g root -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+keyring_tmp="$(mktemp /usr/share/keyrings/.cloudflare-main.gpg.XXXXXX)"
+source_tmp="$(mktemp /etc/apt/sources.list.d/.cloudflared.list.XXXXXX)"
+trap 'rm -f "$keyring_tmp" "$source_tmp"' EXIT
 curl --fail --silent --show-error --location \
   https://pkg.cloudflare.com/cloudflare-main.gpg \
-  --output "$KEYRING_FILE"
-chown root:root "$KEYRING_FILE"
-chmod 0644 "$KEYRING_FILE"
+  --output "$keyring_tmp"
+chown root:root "$keyring_tmp"
+chmod 0644 "$keyring_tmp"
+mv -f "$keyring_tmp" "$KEYRING_FILE"
 
 printf '%s\n' \
   "deb [signed-by=$KEYRING_FILE] https://pkg.cloudflare.com/cloudflared any main" \
-  > "$APT_SOURCE"
-chmod 0644 "$APT_SOURCE"
+  > "$source_tmp"
+chown root:root "$source_tmp"
+chmod 0644 "$source_tmp"
+mv -f "$source_tmp" "$APT_SOURCE"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
