@@ -48,7 +48,9 @@ The Ubuntu host uses the Cloud-Compute Worker Registry, not GROUP's Windows Clou
 
 The installer validates config and credential before activation, applies root/service-user ownership and restrictive file modes, installs the systemd unit and enables only `ubuntu-time-agent.service`. It never prints or accepts the secret as a command-line argument and does not mutate the desktop, Tunnel, Docker or application services.
 
-Install details and the secure token-delivery contract are in [host-agent-installation.md](docs/host-agent-installation.md). This step does not provision or enroll the host and does not issue a Registry credential.
+The companion [Node.js 22 prerequisite bootstrap](scripts/install-nodejs-22.sh) installs only the required runtime from the fingerprint-pinned NodeSource APT repository; it refuses to overwrite another NodeSource setup and does not run a full system upgrade.
+
+Install details and the secure token-delivery contract are in [host-agent-installation.md](docs/host-agent-installation.md). These scripts do not provision or enroll the host and do not issue a Registry credential.
 
 ## Production control plane
 
