@@ -1,0 +1,29 @@
+[Unit]
+Description=SYMBIOTYC Persistent XFCE Desktop Session
+Requires=ubuntu-time-xvfb.service
+After=ubuntu-time-xvfb.service
+PartOf=ubuntu-time-xvfb.service
+
+[Service]
+Type=simple
+User=ubuntu-desktop
+Group=ubuntu-desktop
+Environment=HOME=/var/lib/ubuntu-time-desktop
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/var/lib/ubuntu-time-desktop/.Xauthority
+WorkingDirectory=/var/lib/ubuntu-time-desktop
+ExecStart=/usr/bin/dbus-run-session -- /usr/bin/startxfce4
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ubuntu-time-desktop
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
