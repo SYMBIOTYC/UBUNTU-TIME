@@ -18,7 +18,8 @@ test('Node.js prerequisite installer is restricted to Ubuntu Server 24.04 and su
 test('NodeSource repository key is fingerprint-pinned and scoped to its own apt source', async () => {
   const script = await readFile(scriptPath, 'utf8');
   assert.match(script, /6F71F525282841EEDAF851B42F59B5F99B1BE0B4/);
-  assert.match(script, /KEYRING="\/etc\/apt\/keyrings\/symbiotyc-nodesource\.gpg"/);\n  assert.match(script, /Signed-By: \\$\{KEYRING\}/);
+  assert.match(script, /KEYRING="\/etc\/apt\/keyrings\/symbiotyc-nodesource\.gpg"/);
+  assert.match(script, /Signed-By: \$\{KEYRING\}/);
   assert.match(script, /https:\/\/deb\.nodesource\.com\/node_\$\{?NODE_MAJOR/);
   assert.match(script, /Suites: nodistro/);
 });
@@ -36,7 +37,7 @@ test('Node.js installer verifies the installed runtime major version', async () 
   assert.match(script, /\/usr\/bin\/node/);
   assert.match(script, /existing_major|major/);
   assert.match(script, /22/);
-  assert.match(script, /"\\$NODE_BIN" --version/);
+  assert.match(script, /"\$NODE_BIN" --version/);
 });
 
 test('Node.js installer passes Bash syntax validation', () => {
