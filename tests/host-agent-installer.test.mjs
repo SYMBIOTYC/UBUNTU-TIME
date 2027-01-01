@@ -18,7 +18,8 @@ test('host agent installer validates the enrolled config and credential before s
   assert.match(script, /validateHostAgentConfig/);
   assert.match(script, /createCredentialFileProvider/);
   assert.match(script, /systemctl daemon-reload/);
-  assert.match(script, /systemctl enable --now ubuntu-time-agent\.service/);
+  assert.match(script, /readonly SERVICE_NAME="ubuntu-time-agent\.service"/);
+  assert.match(script, /systemctl enable --now "\$SERVICE_NAME"/);
 });
 
 test('host agent installer applies least-privilege ownership and only restarts its own service', async () => {
