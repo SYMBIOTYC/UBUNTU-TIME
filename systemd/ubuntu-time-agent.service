@@ -1,7 +1,7 @@
 [Unit]
 Description=SYMBIOTYC Ubuntu Time Host Agent
 Wants=network-online.target
-After=network-online.target cloudflared.service
+After=network-online.target
 ConditionPathExists=/etc/ubuntu-time/agent.json
 
 [Service]
