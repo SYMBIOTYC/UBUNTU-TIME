@@ -8,7 +8,7 @@ Type=simple
 User=ubuntu-desktop
 Group=ubuntu-desktop
 Environment=DISPLAY=:0
-Environment=XAUTHORITY=/var/lib/ubuntu-time-desktop/.Xauthority
+Environment=XAUTHORITY=/home/ubuntu-desktop/.Xauthority
 ExecStart=/usr/local/libexec/ubuntu-time-run-xvfb
 Restart=always
 RestartSec=2
@@ -17,8 +17,8 @@ KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/var/lib/ubuntu-time-desktop
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu-desktop
 RestrictSUIDSGID=true
 LockPersonality=true
 
