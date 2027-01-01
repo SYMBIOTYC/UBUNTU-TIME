@@ -14,6 +14,9 @@ source /etc/os-release
 [[ "$ID" == "ubuntu" && "$VERSION_ID" == "24.04" ]] || fail "Only Ubuntu Server 24.04 is supported."
 command -v systemctl >/dev/null 2>&1 || fail "systemd is required."
 command -v apt-get >/dev/null 2>&1 || fail "apt-get is required."
+if [[ -S /tmp/.X11-unix/X99 ]] && ! systemctl is-active --quiet ubuntu-time-xvfb.service; then
+  fail "Display :99 is already in use by another process; refusing to replace it."
+fi
 for required in \
   scripts/run-xvfb.sh \
   scripts/launch-persistent-browser.sh \
