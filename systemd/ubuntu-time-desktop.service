@@ -9,7 +9,7 @@ Type=simple
 User=ubuntu-desktop
 Group=ubuntu-desktop
 Environment=HOME=/home/ubuntu-desktop
-Environment=DISPLAY=:0
+Environment=DISPLAY=:99
 Environment=XAUTHORITY=/home/ubuntu-desktop/.Xauthority
 WorkingDirectory=/home/ubuntu-desktop
 ExecStart=/usr/bin/dbus-run-session -- /usr/bin/startxfce4
