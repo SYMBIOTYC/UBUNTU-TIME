@@ -62,7 +62,7 @@ This is a protected staging route, not a live remote desktop.
 
 ## Persistent desktop stack (Ubuntu 24.04)
 
-Feature implementation: [persistent Ubuntu desktop stack](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/feature/persistent-ubuntu-desktop-stack).
+Feature implementation: [persistent Ubuntu desktop stack](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main).
 
 - Installer: `scripts/install-persistent-desktop.sh`.
 - Five host-owned systemd units: Xvfb `:99`, XFCE, Chromium, x11vnc and noVNC/websockify.
@@ -82,10 +82,12 @@ Automated tests passed in [run #53128901879](https://github.com/SYMBIOTYC/UBUNTU
 - [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 13.
 - [x] Production Registry E2E including credential rotation and sequence fencing.
 - [x] Dedicated Cloudflare Access app and Tunnel origin route staged with origin-side Access JWT validation.
+- [x] Persistent XFCE/Chromium/VNC/noVNC installer and isolated systemd units; all 22 policy tests pass.
 - [x] Persistent XFCE/Chromium/VNC/noVNC installer and five isolated systemd units implemented; CI passed.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
 - [ ] Install the desktop stack on that host and verify live desktop/browser access.
-- [ ] Install/enable the host agent and cloudflared through an authorized host management channel.
+- [ ] Install/enable the host agent and desktop stack on the actual host; validate noVNC locally.
+- [ ] Install/enable cloudflared through an authorized host management channel.
 - [ ] Create the desktop DNS record and activate the Tunnel connector.
 - [ ] Test noVNC/WebSocket reconnect and user integration continuity on the real host.
 - [ ] Run A → B → C Runner rotation while user services and existing connections remain live.
