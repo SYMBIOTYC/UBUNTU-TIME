@@ -16,7 +16,7 @@ on:
       - "tests/**"
       - "systemd/**"
       - "config/**"
-      - ".github/workflows/policy-tests.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
