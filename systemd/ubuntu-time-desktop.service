@@ -8,10 +8,10 @@ PartOf=ubuntu-time-xvfb.service
 Type=simple
 User=ubuntu-desktop
 Group=ubuntu-desktop
-Environment=HOME=/var/lib/ubuntu-time-desktop
+Environment=HOME=/home/ubuntu-desktop
 Environment=DISPLAY=:0
-Environment=XAUTHORITY=/var/lib/ubuntu-time-desktop/.Xauthority
-WorkingDirectory=/var/lib/ubuntu-time-desktop
+Environment=XAUTHORITY=/home/ubuntu-desktop/.Xauthority
+WorkingDirectory=/home/ubuntu-desktop
 ExecStart=/usr/bin/dbus-run-session -- /usr/bin/startxfce4
 Restart=always
 RestartSec=3
@@ -20,8 +20,8 @@ KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/var/lib/ubuntu-time-desktop
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu-desktop
 RestrictSUIDSGID=true
 LockPersonality=true
 
