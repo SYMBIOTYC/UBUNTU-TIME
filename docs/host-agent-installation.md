@@ -1,6 +1,6 @@
 # Host agent installation contract
 
-Status: control plane and desktop installer are implemented. No persistent Ubuntu host is currently enrolled or verified.
+Status: Worker Registry control plane, host agent and secure installer are implemented. No persistent Ubuntu host is currently enrolled or verified.
 
 ## Production dependencies already deployed
 
@@ -12,11 +12,11 @@ Status: control plane and desktop installer are implemented. No persistent Ubunt
 
 ## Remaining prerequisites
 
-- A separately provisioned, persistent Ubuntu 24.04 host with stable disk.
+- A separately provisioned, persistent Ubuntu Server 24.04 host with stable disk.
+- Node.js 22 or newer installed at `/usr/bin/node`.
+- A real Worker Registry enrollment that supplies the immutable `workerId` and one-time `swk_` credential.
+- An authorized SSH/RemoteView or equivalent management channel for secure config and credential delivery.
 - Host-owned systemd layout for desktop, browser, containers, databases and integrations.
-- Authorized RemoteView/SSH or equivalent management channel for secure one-time credential handoff.
-- A real Worker Registry enrollment created for that host.
-- Tunnel credential delivered directly to the host through the authorized management channel.
 
 The control plane is the existing Cloud-Compute Worker Registry, not GROUP and not the disposable Browser Session Broker:
 
@@ -27,7 +27,7 @@ The agent sends only `POST /v1/registry/heartbeat` and performs credential rotat
 ## Host identity
 
 1. The authorized host registration process creates an immutable Worker Registry `workerId`.
-2. Set the same value in `/etc/ubuntu-time/agent.json` as `hostId`.
+2. Set the exact value in `/etc/ubuntu-time/agent.json` as `hostId`.
 3. On first start, the agent persists that ID in `/var/lib/ubuntu-time/host-id`.
 4. A later config change that does not match the persisted ID causes startup to fail closed.
 5. Replacing a physical/virtual host requires a new registered host identity and explicit application failover; it is never caused by Runner rotation.
@@ -47,14 +47,56 @@ The systemd unit creates the state directory with mode `0700`. Credential update
 
 ## Install sequence
 
-1. Create the dedicated `ubuntu-time` user/group with no login shell.
-2. Install Node.js 22 or newer and the signed/versioned agent package under `/opt/ubuntu-time`.
-3. Install `/etc/ubuntu-time/agent.json` with the actual registered `hostId` and production control-plane URL.
-4. Place the one-time Worker Registry credential at `/var/lib/ubuntu-time/host-token`, owned by `ubuntu-time:ubuntu-time`, mode `0600`.
-5. Install `systemd/ubuntu-time-agent.service`, then run `systemctl daemon-reload`.
-6. Enable/start only `ubuntu-time-agent.service`; verify the first heartbeat and two later 30-second heartbeats.
-7. Verify `host-id` and `heartbeat-sequence` persist across agent restarts.
-8. Confirm user desktop, browser, app, database, container and `cloudflared` units are separate from the agent and have independent lifecycles.
+The installer expects the host to be enrolled and the one-time credential to be delivered already. It does not create Worker Registry records, generate credentials or accept a token in a command-line argument.
+
+1. Clone the repository to its canonical root-owned path:
+
+   ```bash
+   sudo git clone https://github.com/SYMBIOTYC/UBUNTU-TIME.git /opt/ubuntu-time
+   ```
+
+2. Install the registered host config at `/etc/ubuntu-time/agent.json`. Example shape (replace the host ID with the exact Worker Registry `workerId`):
+
+   ```json
+   {
+     "controlPlaneUrl": "https://symbiotyc-cloud-control-plane.vladyslavchaplygin.workers.dev",
+     "hostId": "REPLACE_WITH_REGISTERED_WORKER_ID",
+     "agentVersion": "0.1.0"
+   }
+   ```
+
+   Protect it as root-owned `0640` under a root-owned `0750` directory. It contains no credential.
+
+3. Create the state directory and deliver the one-time Worker Registry credential directly through the authorized management channel. The transfer source should be a root-only staging file; do not type or paste the token into a shell command:
+
+   ```bash
+   sudo install -d -o root -g root -m 0700 /var/lib/ubuntu-time
+   sudo install -o root -g root -m 0600 /secure/staging/worker-token /var/lib/ubuntu-time/host-token
+   ```
+
+   The installer validates the credential format without displaying its value, then changes ownership to `ubuntu-time:ubuntu-time` and keeps mode `0600`.
+
+4. Verify Node.js and run the installer:
+
+   ```bash
+   /usr/bin/node --version
+   sudo bash /opt/ubuntu-time/scripts/install-host-agent.sh
+   ```
+
+   The installer supports Ubuntu Server 24.04 only and requires Node.js 22 or newer. Before installing or starting anything, it validates the HTTPS control-plane URL, enrolled host ID, credential file, file link counts and directory permissions. It installs the agent source and systemd unit, reloads systemd, enables only `ubuntu-time-agent.service` and confirms it is active. On an upgrade it restarts only that agent service.
+
+5. Verify the service and heartbeat:
+
+   ```bash
+   systemctl is-active ubuntu-time-agent.service
+   journalctl -u ubuntu-time-agent.service -n 30 --no-pager
+   ```
+
+   Expect structured `host.heartbeat.accepted` events at a 30-second interval and an increasing persisted heartbeat sequence. Do not copy logs containing any future application data into public artifacts.
+
+6. Confirm the host ID and sequence survive an agent-only restart. Confirm the desktop, Chromium, application, database, container and `ubuntu-time-cloudflared.service` units remain separate and active.
+
+The installer does not provision a VM, install Node.js, create DNS records, install the desktop stack, install `cloudflared`, configure Access or mutate any Cloudflare resource. It does not restart Docker or user services.
 
 ## Credential rotation
 
@@ -74,25 +116,7 @@ After the real host is available, secure delivery of the Tunnel credential and t
 
 ## Persistent desktop stack
 
-The companion desktop installer is documented in [Persistent desktop installation](persistent-desktop-installation.md).
-
-After the host is securely enrolled and its agent credentials are installed, the desktop stack can be installed independently:
-
-~~~bash
-sudo git clone https://github.com/SYMBIOTYC/UBUNTU-TIME.git /opt/ubuntu-time
-sudo bash /opt/ubuntu-time/scripts/install-persistent-desktop.sh
-~~~
-
-The installer is limited to Ubuntu Server 24.04. It creates a separate `ubuntu-desktop` account and installs five host-owned units:
-- `ubuntu-time-xvfb.service` — display `:99`, X11 TCP disabled;
-- `ubuntu-time-desktop.service` — XFCE session;
-- `ubuntu-time-browser.service` — Chromium with a persistent Snap profile;
-- `ubuntu-time-vnc.service` — password-protected VNC bound to loopback port 5900;
-- `ubuntu-time-novnc.service` — websockify/noVNC bound to loopback port 6080.
-
-The VNC password is stored separately at `/etc/ubuntu-time-desktop/vnc.pass`. It is not shared with `ubuntu-time-agent`. The installer verifies that all five services are active, that both ports are listening on loopback and that the noVNC page responds over local HTTP. It does not configure DNS or start `cloudflared`.
-
-The systemd units and desktop account are independent from the host agent and all user application services. Runner replacement has no authority to restart or stop them.
+The companion desktop installer is documented in [Persistent desktop installation](persistent-desktop-installation.md). Install it only after the agent enrollment is validated. The desktop remains a separate host-owned service tree, not a child of the agent process.
 
 ## Agent safety boundary
 
