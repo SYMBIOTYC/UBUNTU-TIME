@@ -76,16 +76,24 @@ The installer expects the host to be enrolled and the one-time credential to be 
 
    The installer validates the credential format without displaying its value, then changes ownership to `ubuntu-time:ubuntu-time` and keeps mode `0600`.
 
-4. Verify Node.js and run the installer:
+4. Install/verify the pinned Node.js prerequisite:
 
    ```bash
+   sudo bash /opt/ubuntu-time/scripts/install-nodejs-22.sh
    /usr/bin/node --version
+   ```
+
+   The bootstrap is Ubuntu Server 24.04-only and supports amd64/arm64. It uses the NodeSource 22.x APT repository with a pinned signing-key fingerprint and a repository-scoped `Signed-By` keyring. It refuses to overwrite a different existing NodeSource configuration, never pipes a downloaded setup script into a shell, and installs only the `nodejs` package (no full OS upgrade). If Node.js 22+ is already installed, it verifies the runtime and exits without changing APT.
+
+5. Install the host agent:
+
+   ```bash
    sudo bash /opt/ubuntu-time/scripts/install-host-agent.sh
    ```
 
-   The installer supports Ubuntu Server 24.04 only and requires Node.js 22 or newer. Before installing or starting anything, it validates the HTTPS control-plane URL, enrolled host ID, credential file, file link counts and directory permissions. It installs the agent source and systemd unit, reloads systemd, enables only `ubuntu-time-agent.service` and confirms it is active. On an upgrade it restarts only that agent service.
+   The agent installer supports Ubuntu Server 24.04 only and requires Node.js 22 or newer. Before installing or starting anything, it validates the HTTPS control-plane URL, enrolled host ID, credential file, file link counts and directory permissions. It installs the agent source and systemd unit, reloads systemd, enables only `ubuntu-time-agent.service` and confirms it is active. On an upgrade it restarts only that agent service.
 
-5. Verify the service and heartbeat:
+6. Verify the service and heartbeat:
 
    ```bash
    systemctl is-active ubuntu-time-agent.service
@@ -94,7 +102,7 @@ The installer expects the host to be enrolled and the one-time credential to be 
 
    Expect structured `host.heartbeat.accepted` events at a 30-second interval and an increasing persisted heartbeat sequence. Do not copy logs containing any future application data into public artifacts.
 
-6. Confirm the host ID and sequence survive an agent-only restart. Confirm the desktop, Chromium, application, database, container and `ubuntu-time-cloudflared.service` units remain separate and active.
+7. Confirm the host ID and sequence survive an agent-only restart. Confirm the desktop, Chromium, application, database, container and `ubuntu-time-cloudflared.service` units remain separate and active.
 
 The installer does not provision a VM, install Node.js, create DNS records, install the desktop stack, install `cloudflared`, configure Access or mutate any Cloudflare resource. It does not restart Docker or user services.
 
