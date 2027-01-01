@@ -1,0 +1,60 @@
+# Operations and recovery
+
+## Normal Runner rotation
+
+1. Verify the Runner's exact GitHub OIDC identity and workflow reference.
+2. Start/replace Runner job B independently of the Ubuntu host.
+3. Confirm the persistent host ID and boot ID are unchanged.
+4. Confirm user desktop, browser, service processes, Docker containers, volumes and Tunnel connector remain up.
+5. Confirm existing HTTP/WebSocket connections stay connected; test noVNC client reconnect against the same host/display.
+6. Retire Runner A and delete only its workspace/artifacts.
+
+Expected Ubuntu impact: none.
+
+## Host heartbeat or credential outage
+
+- Worker Registry host-presence lease TTL is 120 seconds; normal heartbeat interval is 30 seconds.
+- A missed lease marks the host unavailable for new compute work.
+- Do not stop/restart user services, desktop, browser, containers, databases or Tunnel.
+- Agent retries with bounded exponential backoff and reports DEGRADED in structured logs.
+- A 401 after credential expiry requires the approved re-enrollment procedure; never disable authorization or create a generic fallback token.
+- The agent rotates at 20 days; current credential stays active until the new credential's heartbeat promotes it.
+
+## Ubuntu host maintenance
+
+Host maintenance has a separately approved change window. Freeze only the named application workloads using their own lifecycle contracts, back up/replicate data, validate a standby, acquire a new authoritative host epoch and cut over the named application routes. Runner turnover is never a maintenance trigger.
+
+## Host failure
+
+1. Mark the old host LOST only with independent failure evidence.
+2. Fence the old host through Worker Registry / authorized infrastructure management before allowing a second writer.
+3. Recover persistent data from verified disks/backups/application replication.
+4. Start a replacement host with a new registered host ID/generation.
+5. Validate each service and integration independently.
+6. Switch only the specific application/Tunnel route after readiness checks.
+7. Verify reconnect and rollback.
+
+A replacement host does not inherit RAM, live process handles or established TCP/WebSocket/VNC sessions. User-facing interruption depends on application redundancy and reconnect behavior.
+
+## Required structured events
+
+- host.heartbeat.accepted, host.heartbeat.degraded
+- host.credential.rotation_staged
+- runner.started, runner.replaced, runner.completed
+- host.maintenance.approved, host.generation.fenced, host.route.promoted
+
+Never log access tokens, Worker credentials, VNC passwords, cookies, unredacted environment variables or user file content.
+
+## Acceptance matrix
+
+| Scenario | Expected |
+|---|---|
+| Runner exits normally | Ubuntu services and connections unchanged |
+| Runner killed or cancelled | Ubuntu services and connections unchanged |
+| New Runner starts while previous exits | Same host ID/generation, no process restart |
+| Host loses Registry connectivity | Host keeps serving; control plane degrades |
+| Agent restarts | Same persisted host ID and sequence continues |
+| Credential rotation response is lost | Old credential remains active; retry allowed |
+| New credential saved before activation | Next heartbeat promotes pending key |
+| cloudflared reconnects | User processes remain active; same Tunnel hostname |
+| Host itself fails | Separate application-specific recovery; interruption is not hidden |
