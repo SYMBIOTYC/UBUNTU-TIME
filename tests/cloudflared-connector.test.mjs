@@ -10,7 +10,7 @@ test('cloudflared runs as a dedicated account and reads the token from a protect
   const unit = await read('systemd/ubuntu-time-cloudflared.service');
   assert.match(unit, /User=cloudflared/);
   assert.match(unit, /Group=cloudflared/);
-  assert.match(unit, /--token-file \/etc\/cloudflared\/ubuntu-time-desktop\.token/);
+  assert.match(unit, /--token-file \/etc\/cloudflared\/ubuntu-time-desktop\/token/);
   assert.match(unit, /--metrics 127\.0\.0\.1:20241/);
   assert.match(unit, /Restart=always/);
   assert.match(unit, /NoNewPrivileges=true/);
@@ -25,7 +25,7 @@ test('connector installer fails closed without token, supported CLI and healthy 
   assert.match(script, /EUID/);
   assert.match(script, /VERSION_ID/);
   assert.match(script, /24\.04/);
-  assert.match(script, /ubuntu-time-desktop\.token/);
+  assert.match(script, /ubuntu-time-desktop\/token/);
   assert.match(script, /\[\[ -s "\$TOKEN_FILE" \]\]/);
   assert.match(script, /2025\.4\.0/);
   assert.match(script, /dpkg --compare-versions/);
@@ -35,7 +35,7 @@ test('connector installer fails closed without token, supported CLI and healthy 
   assert.match(script, /127\.0\.0\.1:20241\/ready/);
   assert.match(script, /chmod 0640 "\$TOKEN_FILE"/);
   assert.match(script, /chown root:cloudflared "\$TOKEN_FILE"/);
-  assert.match(script, /systemctl enable --now cloudflared\.service/);
+  assert.match(script, /systemctl enable --now ubuntu-time-cloudflared\.service/);
   assert.doesNotMatch(script, /systemctl\s+(stop|restart|disable)\s+(ubuntu-time-agent|ubuntu-time-desktop|ubuntu-time-browser|ubuntu-time-vnc|ubuntu-time-novnc|docker|postgresql)/);
   assert.doesNotMatch(script, /cat "\$TOKEN_FILE"|echo .*TOKEN_FILE/);
   assert.doesNotMatch(script, /0\.0\.0\.0:(5900|6080|20241)/);
