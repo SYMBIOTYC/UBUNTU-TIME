@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -24,7 +26,8 @@ test('Xvfb runs a protected local display without listening on TCP', async () =>
   const launcher = await read('scripts/run-xvfb.sh');
   assert.match(service, /User=ubuntu-desktop/);
   assert.match(service, /ExecStart=.*run-xvfb\.sh/);
-  assert.match(launcher, /Xvfb \":99\"/);
+  assert.match(launcher, /DISPLAY=:99/);
+  assert.match(launcher, /\\/usr\\/bin\\/Xvfb/);
   assert.match(launcher, /-nolisten tcp/);
   assert.match(launcher, /-auth/);
   assert.doesNotMatch(launcher, /-ac(\s|$)/);
@@ -61,4 +64,16 @@ test('desktop installer does not start, stop or modify the host agent or user ap
   const script = await read('scripts/install-persistent-desktop.sh');
   assert.doesNotMatch(script, /systemctl\s+(stop|restart|disable)\s+(ubuntu-time-agent|docker|cloudflared|postgresql)/);
   assert.doesNotMatch(script, /pkill|killall|reboot|shutdown/);
+});
+
+
+test('all desktop installer scripts pass bash syntax validation', async () => {
+  for (const path of [
+    'scripts/run-xvfb.sh',
+    'scripts/launch-persistent-browser.sh',
+    'scripts/install-persistent-desktop.sh',
+  ]) {
+    const absolutePath = fileURLToPath(new URL('../' + path, import.meta.url));
+    execFileSync('bash', ['-n', absolutePath], { stdio: 'pipe' });
+  }
 });
