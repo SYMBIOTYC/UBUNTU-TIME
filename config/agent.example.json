@@ -1,0 +1,4 @@
+{
+  "controlPlaneUrl": "https://ubuntu-time-control.example.invalid",
+  "agentVersion": "0.1.0"
+}
