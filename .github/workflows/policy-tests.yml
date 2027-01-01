@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "scripts/**"
       - "tests/**"
       - "systemd/**"
       - "config/**"
