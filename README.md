@@ -46,7 +46,7 @@ Merged to [main](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main):
 
 - [CLOUD-COMPUTE PR #40](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/pull/40) merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
 - Worker Registry D1 migration `0005_worker_host_heartbeat_lease` applied on January 1, 2027.
-- Cloudflare `symbiotyc-cloud-control-plane` Worker version 12 deployed at 100%, preserving the existing OIDC and D1 bindings.
+- Cloudflare `symbiotyc-cloud-control-plane` Worker version 13 deployed at 100%, preserving the existing OIDC and D1 bindings.
 - [Production E2E #53126100175](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/actions/runs/53126100175) passed registration, 120-second host-presence lease, sequence fencing, staged credential rotation, old-key rejection and replay rejection. The isolated test worker and both test credentials were revoked.
 
 ## Cloudflare desktop ingress (staged)
@@ -64,7 +64,7 @@ This is a protected staging route, not a live remote desktop.
 - [x] Runner/host continuity policy and tests.
 - [x] Host heartbeat client, persisted host identity/sequence, systemd unit template and safe credential rotation client.
 - [x] Architecture, Runner, Cloudflare and recovery runbooks.
-- [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 12.
+- [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 13.
 - [x] Production Registry E2E including credential rotation and sequence fencing.
 - [x] Dedicated Cloudflare Access app and Tunnel origin route staged with origin-side Access JWT validation.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
