@@ -59,10 +59,11 @@ test('host prerequisite smoke workflow is manual-only and never receives product
 
 test('policy test workflow runs on pull requests that change any GitHub workflow', async () => {
   const policy = await readFile(join(root, '.github', 'workflows', 'policy-tests.yml'), 'utf8');
-  const triggerStart = policy.indexOf('\\n  pull_request:\\n');
-  assert.notEqual(triggerStart, -1, 'pull_request trigger must be configured');
-  const triggerEnd = policy.indexOf('\\n  workflow_dispatch:', triggerStart);
-  assert.notEqual(triggerEnd, -1, 'workflow_dispatch trigger must follow pull_request');
-  const pullRequest = policy.slice(triggerStart, triggerEnd);
+  const lines = policy.split('\\n');
+  const pullRequestIndex = lines.indexOf('  pull_request:');
+  assert.notEqual(pullRequestIndex, -1, 'pull_request trigger must be configured');
+  const workflowDispatchIndex = lines.indexOf('  workflow_dispatch:');
+  assert.ok(workflowDispatchIndex > pullRequestIndex, 'workflow_dispatch trigger must follow pull_request');
+  const pullRequest = lines.slice(pullRequestIndex, workflowDispatchIndex).join('\\n');
   assert.ok(pullRequest.includes('      - ".github/workflows/**"'));
 });
