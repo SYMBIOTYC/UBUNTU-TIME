@@ -103,6 +103,7 @@ Automated tests passed 22/22 in [run #53129638894](https://github.com/SYMBIOTYC/
 - [x] Production Registry E2E including credential rotation and sequence fencing.
 - [x] Dedicated Cloudflare Access app and Tunnel origin route staged with origin-side Access JWT validation.
 - [x] Persistent XFCE/Chromium/VNC/noVNC installer and five isolated systemd units implemented; full policy suite passed.
+- [x] Cloudflare Tunnel connector installer, isolated systemd service, token-file hardening and loopback health checks; 27/27 tests passed.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
 - [ ] Install and verify the host agent and desktop stack on the actual host; validate noVNC locally.
 - [ ] Install/enable cloudflared through an authorized host management channel.
