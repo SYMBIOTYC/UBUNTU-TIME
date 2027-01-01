@@ -87,3 +87,15 @@ Cloudflare Tunnel is outbound initiated. Do not open public inbound SSH/VNC/RFB 
 - [ ] Runner A → B → C rotation verified with no user workload interruption.
 
 The disposable Browser Session Broker and Windows CLOUD-PC Gateway remain separate systems.
+
+
+## Host-side Tunnel connector
+
+The host-owned `ubuntu-time-cloudflared.service` is installed separately by [the connector runbook](cloudflared-connector-installation.md). It:
+- requires the noVNC systemd origin and stops with that origin;
+- reads the remotely-managed tunnel token through `--token-file` from `/etc/cloudflared/ubuntu-time-desktop/token`;
+- runs as `cloudflared`, with token file `root:cloudflared` mode `0640`;
+- binds the metrics and readiness server to `127.0.0.1:20241`;
+- does not create DNS records or mutate Tunnel ingress.
+
+Install only after secure token delivery to the enrolled host. Keep `desktop.symbiotyc.net` DNS inactive until the connector and origin checks pass.
