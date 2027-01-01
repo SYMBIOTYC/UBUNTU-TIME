@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -36,4 +37,15 @@ test('host agent installer does not echo credential contents or accept credentia
 
   assert.doesNotMatch(script, /echo\s+.*TOKEN|printf\s+.*TOKEN|--token\s+\$|process\.argv/);
   assert.match(script, /createCredentialFileProvider/);
+});
+
+test('host agent installer passes Bash syntax validation', () => {
+  const result = spawnSync('bash', ['-n', installerPath], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('host agent systemd lifecycle does not depend on Cloudflare Tunnel', async () => {
+  const unit = await readFile(join(root, 'systemd', 'ubuntu-time-agent.service'), 'utf8');
+  assert.match(unit, /After=network-online\.target/);
+  assert.doesNotMatch(unit, /cloudflared\.service/);
 });
