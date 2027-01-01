@@ -18,6 +18,8 @@ test('persistent desktop installer is explicit, idempotent and Ubuntu 24.04-only
   assert.match(script, /systemctl daemon-reload/);
   assert.match(script, /systemctl enable --now/);
   assert.match(script, /x11vnc -storepasswd/);
+  assert.ok(script.includes('install -d -o root -g "$DESKTOP_USER" -m 0750 "$CONFIG_DIR"'));
+  assert.ok(script.includes('chmod 0640 "$VNC_PASSWORD_FILE"'));
   assert.doesNotMatch(script, /0\.0\.0\.0:5900|0\.0\.0\.0:6080/);
   assert.equal(script.includes('curl | bash'), false);
 });
