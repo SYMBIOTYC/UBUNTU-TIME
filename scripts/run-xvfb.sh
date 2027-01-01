@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DISPLAY=:0
+DISPLAY=:99
 XAUTHORITY=/home/ubuntu-desktop/.Xauthority
 SCREEN=1920x1080x24
 mkdir -p "$(dirname "$XAUTHORITY")"
