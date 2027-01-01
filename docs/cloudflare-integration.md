@@ -46,6 +46,8 @@ Do not create another Worker/Durable Object lease authority for the same Ubuntu 
 - State: inactive; zero connectors
 - DNS: no `desktop.symbiotyc.net` record yet
 
+The Tunnel connector uses outbound-only connections. The host firewall must allow TCP or UDP port 7844 to Cloudflare Tunnel endpoints and outbound TCP/443 for Access JWT validation; no inbound VNC/RFB/WebSocket firewall rule is required. See [Cloudflare Tunnel firewall requirements](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/).
+
 The Tunnel credential is secret and must be transferred directly to the actual host through its approved management channel. Never place it in Git, Actions logs, artifacts or chat. The host-side installer and service are documented in [Cloudflare Tunnel connector installation](cloudflared-connector-installation.md). The intended origin port 6080 is served by the host-owned noVNC/websockify service installed by [Persistent desktop installation](persistent-desktop-installation.md).
 
 ## Activate only after a real host is enrolled
