@@ -42,6 +42,12 @@ require_safe_regular_file "$CONFIG_FILE"
 require_safe_regular_file "$CREDENTIAL_FILE"
 [[ -d "$CONFIG_DIR" && ! -L "$CONFIG_DIR" ]] || fail "unsafe config directory"
 [[ -d "$STATE_DIR" && ! -L "$STATE_DIR" ]] || fail "unsafe state directory"
+config_dir_mode="$(stat -c '%a' -- "$CONFIG_DIR")"
+state_dir_mode="$(stat -c '%a' -- "$STATE_DIR")"
+(( (8#$config_dir_mode & 0022) == 0 )) || fail "config directory must not be group/world writable"
+(( (8#$state_dir_mode & 0022) == 0 )) || fail "state directory must not be group/world writable"
+credential_mode="$(stat -c '%a' -- "$CREDENTIAL_FILE")"
+(( (8#$credential_mode & 0077) == 0 )) || fail "host credential file must not be accessible to group or others"
 
 # Validate the exact enrolled host ID, HTTPS control plane and credential format
 # before changing ownership, installing files or starting the systemd service.
