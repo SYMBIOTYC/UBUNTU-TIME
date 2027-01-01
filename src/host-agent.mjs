@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 
-const HOST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const HOST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/;
 const WORKER_CREDENTIAL_PATTERN = /^swk_[A-Za-z0-9_-]{43}$/;
 
 export function validateHostAgentConfig(config) {
