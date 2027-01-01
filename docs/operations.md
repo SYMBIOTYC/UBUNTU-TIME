@@ -84,3 +84,14 @@ Never log access tokens, Worker credentials, VNC passwords, cookies, unredacted 
 | New credential saved before activation | Next heartbeat promotes pending key |
 | cloudflared reconnects | User processes remain active; same Tunnel hostname |
 | Host itself fails | Separate application-specific recovery; interruption is not hidden |
+
+
+## Cloudflare Tunnel connector operations
+
+After the enrolled host has its desktop stack and secure Tunnel token file:
+- Check `systemctl is-active ubuntu-time-cloudflared.service`.
+- Check `curl --fail http://127.0.0.1:20241/ready`.
+- Check only loopback listeners on ports 5900, 6080 and 20241.
+- Inspect failures with `journalctl -u ubuntu-time-cloudflared.service -n 100 --no-pager`; never print the token file.
+
+The connector is part of the host lifecycle, not the Runner lifecycle. Do not stop it during Runner rotation. If noVNC is stopped for planned maintenance, systemd stops the dependent Tunnel connector; restart the origin first, then confirm Tunnel readiness.
