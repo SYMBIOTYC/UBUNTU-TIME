@@ -34,15 +34,21 @@ The Ubuntu host uses the Cloud-Compute Worker Registry, not GROUP's Windows Clou
 
 ## Host agent implementation
 
-Merged to [main](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main):
 - Host ID is persisted and cannot silently change after enrollment.
 - Heartbeat sequence is persisted and monotonic.
-- Heartbeat interval: 30 seconds.
-- Registry host-presence lease TTL: 120 seconds.
+- Heartbeat interval: 30 seconds; Registry host-presence lease TTL: 120 seconds.
 - Credential expiry: 30 days; agent stages a replacement at 20 days.
 - Current credential remains active until the new credential's first successful heartbeat.
 - Host agent never executes remote shell commands and never calls systemctl/kill/reboot or stops user workloads.
-- systemd template runs as a dedicated ubuntu-time user with a private state directory.
+- systemd runs the agent as a dedicated `ubuntu-time` user with a private state directory.
+
+### Secure host-agent installer
+
+`scripts/install-host-agent.sh` installs the agent on an already enrolled Ubuntu Server 24.04 host. It requires Node.js 22+ at `/usr/bin/node`, an exact registered Worker Registry `hostId` in `/etc/ubuntu-time/agent.json`, and a one-time credential securely pre-delivered at `/var/lib/ubuntu-time/host-token`.
+
+The installer validates config and credential before activation, applies root/service-user ownership and restrictive file modes, installs the systemd unit and enables only `ubuntu-time-agent.service`. It never prints or accepts the secret as a command-line argument and does not mutate the desktop, Tunnel, Docker or application services.
+
+Install details and the secure token-delivery contract are in [host-agent-installation.md](docs/host-agent-installation.md). This step does not provision or enroll the host and does not issue a Registry credential.
 
 ## Production control plane
 
@@ -65,7 +71,7 @@ This is a protected staging route, not a live remote desktop.
 
 The remotely managed Tunnel `ubuntu-time-desktop` is staged for `desktop.symbiotyc.net`. Its Access application and origin JWT check are configured; the Tunnel remains inactive with no DNS record until a real host is enrolled.
 
-The host connector installer and `ubuntu-time-cloudflared.service` are included in the current release:
+The host connector installer and `ubuntu-time-cloudflared.service` are included:
 - Connector runs as a dedicated `cloudflared` system user.
 - Tunnel token is read from `/etc/cloudflared/ubuntu-time-desktop/token` via `--token-file`; it is never included in process arguments, repo files or logs.
 - Metrics/readiness listen on `127.0.0.1:20241`.
@@ -81,8 +87,6 @@ sudo bash /opt/ubuntu-time/scripts/install-cloudflared-connector.sh
 See [Tunnel connector installation](docs/cloudflared-connector-installation.md). This repo contains no Tunnel token.
 
 ## Persistent desktop stack (Ubuntu 24.04)
-
-Feature implementation: [persistent Ubuntu desktop stack](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main).
 
 - Installer: `scripts/install-persistent-desktop.sh`.
 - Five host-owned systemd units: Xvfb `:99`, XFCE, Chromium, x11vnc and noVNC/websockify.
