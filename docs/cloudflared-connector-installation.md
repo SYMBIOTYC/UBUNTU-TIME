@@ -77,3 +77,13 @@ Do not run cloudflared tunnel route dns from this installer. Do not add a DNS re
 5. Verify the desktop, Chromium profile and user services survive client reconnect and Runner A->B->C rotation.
 
 No DNS, Access policy or Tunnel ingress mutation is performed by the host installer. No live host or public desktop availability is claimed until these steps pass.
+
+## Upstream CLI reference
+
+Implementation details are checked against Cloudflare's current documentation:
+- [Debian/Ubuntu APT repository and signing key](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/).
+- [Tunnel run parameters](https://developers.cloudflare.com/tunnel/reference/run-parameters/) documents `--metrics`, `--no-autoupdate` and `--token-file`.
+- Cloudflare requires `cloudflared 2025.4.0` or newer for `--token-file`.
+- [Tunnel observability](https://developers.cloudflare.com/tunnel/observability/) documents the local metrics endpoint and `/ready` health probe.
+
+The service intentionally has no fixed CPU quota or memory ceiling; capacity remains controlled by the host instead of throttling remote desktop traffic arbitrarily.
