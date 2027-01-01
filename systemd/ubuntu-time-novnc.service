@@ -1,0 +1,25 @@
+[Unit]
+Description=SYMBIOTYC Loopback-only noVNC WebSocket Proxy
+Requires=ubuntu-time-vnc.service
+After=ubuntu-time-vnc.service
+PartOf=ubuntu-time-vnc.service
+
+[Service]
+Type=simple
+User=ubuntu-desktop
+Group=ubuntu-desktop
+ExecStart=/usr/bin/websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ubuntu-time-desktop
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
