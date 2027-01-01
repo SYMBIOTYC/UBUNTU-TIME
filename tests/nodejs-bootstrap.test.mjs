@@ -46,14 +46,22 @@ test('Node.js installer passes Bash syntax validation', () => {
 });
 
 
-test('host prerequisite smoke workflow is manual-only and never receives production identity or secrets', async () => {
+test('host prerequisite smoke workflow runs manually and on scoped pull requests without production secrets', async () => {
   const workflow = await readFile(join(root, '.github', 'workflows', 'host-prerequisite-bootstrap.yml'), 'utf8');
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /runs-on: ubuntu-24\.04/);
-  assert.match(workflow, /scripts\/install-nodejs-22\.sh/);
-  assert.match(workflow, /\/usr\/bin\/node --version/);
-  assert.doesNotMatch(workflow, /id-token:\s*write|secrets\.|cloudflare|registry\/workers\/register/i);
-  assert.doesNotMatch(workflow, /^\s*(?:push|schedule):/m);
+  const lines = workflow.split(String.fromCharCode(10));
+  const pullRequestIndex = lines.indexOf('  pull_request:');
+  assert.notEqual(pullRequestIndex, -1, 'pull_request trigger must be configured');
+  const workflowDispatchIndex = lines.indexOf('  workflow_dispatch:');
+  assert.ok(workflowDispatchIndex > pullRequestIndex, 'manual trigger must follow pull_request');
+  const pullRequest = lines.slice(pullRequestIndex, workflowDispatchIndex).join(' ');
+  assert.ok(pullRequest.includes('      - "scripts/install-nodejs-22.sh"'));
+  assert.ok(pullRequest.includes('      - ".github/workflows/host-prerequisite-bootstrap.yml"'));
+  assert.match(workflow, /runs-on: ubuntu-24\\.04/);
+  assert.match(workflow, /scripts\\/install-nodejs-22\\.sh/);
+  assert.match(workflow, /\\/usr\\/bin\\/node --version/);
+  assert.match(workflow, /permissions:\\n  contents: read/);
+  assert.doesNotMatch(workflow, /id-token:\\s*write|secrets\\.|cloudflare|registry\\/workers\\/register/i);
+  assert.doesNotMatch(workflow, /^\\s*(?:push|schedule|pull_request_target):/m);
 });
 
 
