@@ -52,7 +52,6 @@ for unit in \
   ubuntu-time-browser.service \
   ubuntu-time-vnc.service \
   ubuntu-time-novnc.service
-  ubuntu-time-novnc.service
 do
   install -o root -g root -m 0644 "$REPO_ROOT/systemd/$unit" "/etc/systemd/system/$unit"
 done
