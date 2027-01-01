@@ -31,8 +31,6 @@ ProtectControlGroups=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 RestrictSUIDSGID=true
 LockPersonality=true
-MemoryMax=128M
-CPUQuota=20%
 
 [Install]
 WantedBy=multi-user.target
