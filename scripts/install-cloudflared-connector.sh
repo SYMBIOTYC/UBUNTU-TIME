@@ -118,6 +118,9 @@ fi
 listeners="$(ss -ltnH)"
 grep -Fq '127.0.0.1:20241' <<< "$listeners" \
   || fail "cloudflared metrics/readiness endpoint is not bound to loopback."
+if grep -Eq '(^|[[:space:]])(\*|0\.0\.0\.0|\[::\]):20241([[:space:]]|$)' <<< "$listeners"; then
+  fail "cloudflared metrics endpoint has a wildcard bind; loopback only is required."
+fi
 
 printf 'Cloudflare Tunnel connector is active and ready.\n'
 printf 'Metrics/readiness: 127.0.0.1:20241 (loopback only).\n'
