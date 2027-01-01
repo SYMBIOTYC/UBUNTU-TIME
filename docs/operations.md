@@ -1,5 +1,17 @@
 # Operations and recovery
 
+## Cloudflare Tunnel connector operations
+
+The host-owned connector is `ubuntu-time-cloudflared.service`. It uses a root-owned Tunnel token file and exposes only a loopback metrics/readiness endpoint at `127.0.0.1:20241`.
+
+~~~bash
+systemctl is-active ubuntu-time-cloudflared.service
+curl --fail --silent --show-error http://127.0.0.1:20241/ready -o /dev/null
+journalctl -u ubuntu-time-cloudflared.service -n 100 --no-pager
+~~~
+
+Do not print, cat, upload or copy the token into logs. A connector failure must not restart the desktop, host agent, databases or user services. Keep the Tunnel DNS route inactive until the host-side connector and Access checks pass.
+
 ## Persistent desktop service operations
 
 The desktop stack is installed from [Persistent desktop installation](persistent-desktop-installation.md). Its lifecycle is host-owned and separate from the agent and Runner.
