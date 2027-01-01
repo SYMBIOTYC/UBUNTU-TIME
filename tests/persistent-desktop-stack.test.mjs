@@ -27,7 +27,7 @@ test('Xvfb runs a protected local display without listening on TCP', async () =>
   assert.match(service, /User=ubuntu-desktop/);
   assert.match(service, /ExecStart=.*run-xvfb\.sh/);
   assert.match(launcher, /DISPLAY=:99/);
-  assert.match(launcher, /\\/usr\\/bin\\/Xvfb/);
+  assert.ok(launcher.includes('/usr/bin/Xvfb'));
   assert.match(launcher, /-nolisten tcp/);
   assert.match(launcher, /-auth/);
   assert.doesNotMatch(launcher, /-ac(\s|$)/);
