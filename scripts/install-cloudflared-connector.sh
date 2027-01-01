@@ -36,8 +36,16 @@ token_bytes="$(stat -c '%s' "$TOKEN_FILE")"
 [[ "$token_bytes" -ge 100 && "$token_bytes" -le 8192 ]] \
   || fail "Tunnel token file has an unexpected size; its contents were not displayed."
 
-systemctl is-active --quiet ubuntu-time-vnc.service \
-  || fail "ubuntu-time-vnc.service must be active before starting the Tunnel."
+for unit in \
+  ubuntu-time-xvfb.service \
+  ubuntu-time-desktop.service \
+  ubuntu-time-browser.service \
+  ubuntu-time-vnc.service \
+  ubuntu-time-novnc.service
+do
+  systemctl is-active --quiet "$unit" \
+    || fail "Required desktop service is not active: $unit"
+done
 systemctl is-active --quiet ubuntu-time-novnc.service \
   || fail "ubuntu-time-novnc.service must be active before starting the Tunnel."
 listeners="$(ss -ltnH)"
@@ -45,6 +53,9 @@ grep -Fq '127.0.0.1:5900' <<< "$listeners" \
   || fail "VNC must listen on 127.0.0.1:5900 only."
 grep -Fq '127.0.0.1:6080' <<< "$listeners" \
   || fail "noVNC must listen on 127.0.0.1:6080 only."
+if grep -Eq '(^|[[:space:]])(\*|0\.0\.0\.0|\[::\]):(5900|6080)([[:space:]]|$)' <<< "$listeners"; then
+  fail "VNC/noVNC has a wildcard listener; public RFB/WebSocket binds are forbidden."
+fi
 curl --fail --silent --show-error http://127.0.0.1:6080/vnc.html -o /dev/null \
   || fail "Local noVNC origin health check failed."
 
