@@ -32,8 +32,17 @@ command -v dpkg >/dev/null 2>&1 || fail "dpkg is required."
 
 [[ -d /etc/cloudflared && ! -L /etc/cloudflared ]] \
   || fail "/etc/cloudflared must be a real directory, not a symlink."
+parent_uid="$(stat -c '%u' /etc/cloudflared)"
+parent_mode="$(stat -c '%a' /etc/cloudflared)"
+[[ "$parent_uid" -eq 0 ]] \
+  || fail "/etc/cloudflared must be owned by root."
+if (( (8#$parent_mode & 0022) != 0 )); then
+  fail "/etc/cloudflared must not be group/world writable."
+fi
 [[ -d "$TOKEN_DIR" && ! -L "$TOKEN_DIR" ]] \
   || fail "Tunnel token directory must exist and must not be a symlink: $TOKEN_DIR."
+chown root:root "$TOKEN_DIR"
+chmod 0700 "$TOKEN_DIR"
 [[ -f "$TOKEN_FILE" && ! -L "$TOKEN_FILE" && -s "$TOKEN_FILE" ]] \
   || fail "Tunnel token must be a non-empty regular file, not a symlink."
 token_links="$(stat -c '%h' "$TOKEN_FILE")"
