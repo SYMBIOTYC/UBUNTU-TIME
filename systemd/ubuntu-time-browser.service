@@ -8,11 +8,11 @@ PartOf=ubuntu-time-desktop.service
 Type=simple
 User=ubuntu-desktop
 Group=ubuntu-desktop
-Environment=HOME=/var/lib/ubuntu-time-desktop
+Environment=HOME=/home/ubuntu-desktop
 Environment=DISPLAY=:0
-Environment=XAUTHORITY=/var/lib/ubuntu-time-desktop/.Xauthority
-Environment=UBUNTU_TIME_BROWSER_PROFILE=/var/lib/ubuntu-time-desktop/browser-profile
-WorkingDirectory=/var/lib/ubuntu-time-desktop
+Environment=XAUTHORITY=/home/ubuntu-desktop/.Xauthority
+Environment=UBUNTU_TIME_BROWSER_PROFILE=/home/ubuntu-desktop/snap/chromium/common/chromium-profile
+WorkingDirectory=/home/ubuntu-desktop
 ExecStart=/usr/local/libexec/ubuntu-time-launch-browser
 Restart=on-failure
 RestartSec=5
@@ -21,8 +21,8 @@ KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/var/lib/ubuntu-time-desktop
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu-desktop
 RestrictSUIDSGID=true
 LockPersonality=true
 
