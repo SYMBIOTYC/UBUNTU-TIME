@@ -26,6 +26,7 @@ The Ubuntu host uses the Cloud-Compute Worker Registry, not GROUP's Windows Clou
 - [Runner contract](docs/runner-contract.md)
 - [Cloudflare integration](docs/cloudflare-integration.md)
 - [Host agent contract](docs/host-agent-contract.md)
+- [Production Worker Registry enrollment gate](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/blob/main/docs/production-worker-enrollment.md) — OIDC registration prerequisites and secure one-time credential transfer.
 - [Host agent installation](docs/host-agent-installation.md)
 - [Persistent desktop installation](docs/persistent-desktop-installation.md)
 - [Cloudflare Tunnel connector installation](docs/cloudflared-connector-installation.md)
