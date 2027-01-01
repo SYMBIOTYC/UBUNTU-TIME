@@ -16,6 +16,7 @@ test('cloudflared runs as a dedicated account and reads the token from a protect
   assert.match(unit, /NoNewPrivileges=true/);
   assert.match(unit, /ProtectSystem=strict/);
   assert.match(unit, /ProtectHome=true/);
+  assert.match(unit, /RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK/);
   assert.ok(unit.includes('Requires=ubuntu-time-novnc.service'));
   assert.ok(unit.includes('PartOf=ubuntu-time-novnc.service'));
   assert.ok(unit.includes('ConditionPathIsReadable=/etc/cloudflared/ubuntu-time-desktop/token'));
