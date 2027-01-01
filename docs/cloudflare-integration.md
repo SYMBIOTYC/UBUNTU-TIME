@@ -52,13 +52,14 @@ The Tunnel credential is secret and must be transferred directly to the actual h
 
 ## Activate only after a real host is enrolled
 
-1. Deliver the Tunnel credential directly to the enrolled host through the authorized management channel as `/etc/cloudflared/ubuntu-time-desktop/token` (root:cloudflared, mode `0640`).
-2. Run `scripts/install-cloudflared-connector.sh`; it installs `cloudflared` from Cloudflare's signed apt repository and enables the host-owned `ubuntu-time-cloudflared.service`.
-3. Install the host-owned desktop stack using [Persistent desktop installation](persistent-desktop-installation.md); verify noVNC/websockify listens on loopback port 6080 and raw RFB/VNC remains loopback-only and authenticated.
-4. Add the proxied CNAME `desktop.symbiotyc.net` → `cd8976fa-3b65-4adc-aafd-19a75adee20a.cfargotunnel.com`.
-5. Verify Access login, origin-side JWT validation, HTTPS/WSS upgrade and WebSocket reconnect.
-6. Verify that reconnect returns to the same persistent desktop, browser profile and user services.
-7. Rotate Runner A → B and confirm there are no host process restarts, dropped integrations or route changes.
+1. Install the host-owned desktop stack using [Persistent desktop installation](persistent-desktop-installation.md). Verify all five desktop units are active, noVNC/websockify responds on `127.0.0.1:6080`, and raw RFB/VNC remains authenticated and loopback-only.
+2. Deliver the Tunnel credential directly to the enrolled host through the authorized management channel as `/etc/cloudflared/ubuntu-time-desktop/token`. Never send it through Git, Actions, artifacts or chat.
+3. Run `scripts/install-cloudflared-connector.sh`. The installer requires the active noVNC origin, installs `cloudflared` from Cloudflare's signed apt repository and enables the host-owned `ubuntu-time-cloudflared.service`.
+4. Verify `ubuntu-time-cloudflared.service` is active, the local `127.0.0.1:20241/ready` probe succeeds, and Cloudflare reports a connected Tunnel.
+5. Add the proxied CNAME `desktop.symbiotyc.net` → `cd8976fa-3b65-4adc-aafd-19a75adee20a.cfargotunnel.com`.
+6. Verify Access login, origin-side JWT validation, HTTPS/WSS upgrade and WebSocket reconnect.
+7. Verify that reconnect returns to the same persistent desktop, browser profile and user services.
+8. Rotate Runner A → B and confirm there are no host process restarts, dropped integrations or route changes.
 
 Do not create DNS or activate a connector before the real host exists. A record pointing to an inactive Tunnel would publish a non-working endpoint.
 
