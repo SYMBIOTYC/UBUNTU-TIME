@@ -68,6 +68,7 @@ systemctl enable --now \
   ubuntu-time-desktop.service \
   ubuntu-time-browser.service \
   ubuntu-time-vnc.service \
+  ubuntu-time-novnc.service
 units=(
   ubuntu-time-xvfb.service
   ubuntu-time-desktop.service
