@@ -72,7 +72,7 @@ The host connector installer and `ubuntu-time-cloudflared.service` are included 
 - Installer verifies the noVNC origin first, then waits for cloudflared `/ready`.
 - It does not create DNS records or modify Cloudflare ingress policies.
 
-Install only after placing the one-time Tunnel token directly on the enrolled host through its authorized management channel:
+Install the persistent desktop stack first and verify its noVNC origin is healthy. Then place the one-time Tunnel token directly on the enrolled host through its authorized management channel; only after both prerequisites are met should the connector be installed:
 
 ~~~bash
 sudo bash /opt/ubuntu-time/scripts/install-cloudflared-connector.sh
