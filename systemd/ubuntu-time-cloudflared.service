@@ -3,6 +3,7 @@ Description=SYMBIOTYC Ubuntu Time Cloudflare Tunnel Connector
 Wants=network-online.target
 Requires=ubuntu-time-novnc.service
 After=network-online.target ubuntu-time-novnc.service
+PartOf=ubuntu-time-novnc.service
 ConditionPathIsReadable=/etc/cloudflared/ubuntu-time-desktop/token
 
 [Service]
