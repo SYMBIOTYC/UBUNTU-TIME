@@ -57,7 +57,15 @@ case "$architecture" in
 esac
 
 command -v apt-get >/dev/null 2>&1 || fail "apt-get is required"
-command -v curl >/dev/null 2>&1 || true
+need_node_tools=0
+command -v gpg >/dev/null 2>&1 || need_node_tools=1
+if [[ ! -e "$KEYRING" && ! -L "$KEYRING" ]]; then
+  command -v curl >/dev/null 2>&1 || need_node_tools=1
+fi
+if (( need_node_tools )); then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
+fi
 
 # Do not silently replace another administrator's NodeSource or Node.js APT setup.
 for candidate in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
@@ -87,8 +95,6 @@ if [[ -e "$KEYRING" || -L "$KEYRING" ]]; then
   [[ -f "$KEYRING" && ! -L "$KEYRING" ]] || fail "NodeSource keyring path exists but is not a regular file"
   verify_keyring "$KEYRING"
 else
-  apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
   tmp_dir="$(mktemp -d /tmp/ubuntu-time-nodejs.XXXXXX)"
   trap 'rm -rf -- "$tmp_dir"' EXIT
   curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 \
