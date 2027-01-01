@@ -8,9 +8,11 @@ ConditionPathExists=/etc/ubuntu-time/agent.json
 Type=simple
 User=ubuntu-time
 Group=ubuntu-time
+StateDirectory=ubuntu-time
+StateDirectoryMode=0700
 Environment=UBUNTU_TIME_CONFIG=/etc/ubuntu-time/agent.json
 Environment=UBUNTU_TIME_STATE_DIR=/var/lib/ubuntu-time
-LoadCredential=host-token:/etc/ubuntu-time/host-token
+Environment=UBUNTU_TIME_CREDENTIAL_PATH=/var/lib/ubuntu-time/host-token
 ExecStart=/usr/bin/node /opt/ubuntu-time/src/host-agent.mjs
 Restart=always
 RestartSec=5
