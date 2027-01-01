@@ -72,7 +72,7 @@ Feature implementation: [persistent Ubuntu desktop stack](https://github.com/SYM
 - The installer verifies all units, loopback listeners and local noVNC HTTP response before returning success.
 - The desktop stack is independent of `ubuntu-time-agent.service`, Docker, databases and Tunnel connector lifecycle.
 
-Automated tests passed in [run #53128901879](https://github.com/SYMBIOTYC/UBUNTU-TIME/actions/runs/53128901879). This proves repository contract and installer syntax, not installation on a real server.
+Automated tests passed in [run #53128901879](https://github.com/SYMBIOTYC/UBUNTU-TIME/actions/runs/53129484372). This proves repository contract and installer syntax, not installation on a real server.
 
 ## Current status
 
@@ -82,8 +82,7 @@ Automated tests passed in [run #53128901879](https://github.com/SYMBIOTYC/UBUNTU
 - [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 13.
 - [x] Production Registry E2E including credential rotation and sequence fencing.
 - [x] Dedicated Cloudflare Access app and Tunnel origin route staged with origin-side Access JWT validation.
-- [x] Persistent XFCE/Chromium/VNC/noVNC installer and isolated systemd units; all 22 policy tests pass.
-- [x] Persistent XFCE/Chromium/VNC/noVNC installer and five isolated systemd units implemented; CI passed.
+- [x] Persistent XFCE/Chromium/VNC/noVNC installer and five isolated systemd units implemented; full policy suite passed.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
 - [ ] Install the desktop stack on that host and verify live desktop/browser access.
 - [ ] Install/enable the host agent and desktop stack on the actual host; validate noVNC locally.
