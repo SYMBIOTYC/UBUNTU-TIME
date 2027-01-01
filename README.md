@@ -28,6 +28,7 @@ The Ubuntu host uses the Cloud-Compute Worker Registry, not GROUP's Windows Clou
 - [Host agent contract](docs/host-agent-contract.md)
 - [Host agent installation](docs/host-agent-installation.md)
 - [Persistent desktop installation](docs/persistent-desktop-installation.md)
+- [Cloudflare Tunnel connector installation](docs/cloudflared-connector-installation.md)
 - [Operations and recovery](docs/operations.md)
 - [ADR-0001: Separate host and Runner lifecycles](docs/adr/0001-separate-host-and-runner-lifecycles.md)
 
@@ -59,6 +60,25 @@ Merged to [main](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main):
 - Tunnel is inactive with zero connectors; no `desktop.symbiotyc.net` DNS record has been created.
 
 This is a protected staging route, not a live remote desktop.
+
+## Cloudflare Tunnel connector (Ubuntu 24.04)
+
+The remotely managed Tunnel `ubuntu-time-desktop` is staged for `desktop.symbiotyc.net`. Its Access application and origin JWT check are configured; the Tunnel remains inactive with no DNS record until a real host is enrolled.
+
+The host connector installer and `ubuntu-time-cloudflared.service` are included in the current release:
+- Connector runs as a dedicated `cloudflared` system user.
+- Tunnel token is read from `/etc/cloudflared/ubuntu-time-desktop/token` via `--token-file`; it is never included in process arguments, repo files or logs.
+- Metrics/readiness listen on `127.0.0.1:20241`.
+- Installer verifies the noVNC origin first, then waits for cloudflared `/ready`.
+- It does not create DNS records or modify Cloudflare ingress policies.
+
+Install only after placing the one-time Tunnel token directly on the enrolled host through its authorized management channel:
+
+~~~bash
+sudo bash /opt/ubuntu-time/scripts/install-cloudflared-connector.sh
+~~~
+
+See [Tunnel connector installation](docs/cloudflared-connector-installation.md). This repo contains no Tunnel token.
 
 ## Persistent desktop stack (Ubuntu 24.04)
 
