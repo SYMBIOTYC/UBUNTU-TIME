@@ -36,7 +36,7 @@ Registration JSON fields:
 | `capabilities` | string[] | Optional, max 128 unique values |
 | `labels` | object | Optional, max 32 scalar metadata entries |
 
-Successful registration returns HTTP 201 with `workerId`, initial credential, expiry and state `registered`. The `swk_` credential is returned once. Registry stores only its SHA-256 hash; the initial credential has heartbeat scope and 30-day expiry. Treat the response as secret material: capture it in a protected workflow output/secret handoff and place it on the host through an authorized secure channel. Never commit, log, paste into chat or upload it as an ordinary CI artifact.
+Successful registration returns HTTP 201 with `workerId`, initial credential, expiry and state `registered`. The `swk_` credential is returned once. Registry stores only its SHA-256 hash; the initial credential has heartbeat scope and 30-day expiry. Treat the response as secret material. Keep it in memory only for the secure transfer to the enrolled host through an authorized encrypted management channel; mask it before any unavoidable workflow logging. Never commit, print, place it in a job summary, paste into chat or upload it as a CI artifact.
 
 A registration attempt with an existing `workerId` returns HTTP 409. Do not repeatedly register a host or invent a replacement ID to bypass this condition.
 
