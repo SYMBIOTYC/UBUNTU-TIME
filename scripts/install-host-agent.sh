@@ -5,7 +5,7 @@ umask 077
 readonly APP_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly INSTALL_ROOT="/opt/ubuntu-time"
 readonly CONFIG_DIR="/etc/ubuntu-time"
-readonly CONFIG_FILE="${CONFIG_DIR}/agent.json"
+readonly CONFIG_FILE="/etc/ubuntu-time/agent.json"
 readonly STATE_DIR="/var/lib/ubuntu-time"
 readonly CREDENTIAL_FILE="${STATE_DIR}/host-token"
 readonly SERVICE_FILE="/etc/systemd/system/ubuntu-time-agent.service"
