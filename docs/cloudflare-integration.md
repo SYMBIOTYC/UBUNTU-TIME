@@ -11,7 +11,7 @@ https://symbiotyc-cloud-control-plane.vladyslavchaplygin.workers.dev
 Production deployment:
 - [CLOUD-COMPUTE PR #40](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/pull/40) merged as `149c8d5a157eb5587fac1598474584a5ed565700`.
 - D1 database `symbiotyc-control-state`, migration `0005_worker_host_heartbeat_lease` applied on January 1, 2027.
-- Cloudflare Worker `symbiotyc-cloud-control-plane` version 12 deployed at 100%.
+- Cloudflare Worker `symbiotyc-cloud-control-plane` version 13 deployed at 100%.
 - Existing GitHub OIDC trust bindings and D1 `STATE_DB` binding preserved.
 - [Production E2E #53126100175](https://github.com/SYMBIOTYC/CLOUD-COMPUTE/actions/runs/53126100175) passed worker registration, heartbeat, 120-second host-presence TTL, monotonic sequence fencing, staged key rotation, previous-key revocation and replay rejection. Temporary probe worker/credentials revoked after test.
 
@@ -76,7 +76,7 @@ Cloudflare Tunnel is outbound initiated. Do not open public inbound SSH/VNC/RFB 
 
 ## Remaining acceptance
 
-- [x] Registry PR merged, D1 migration applied, Worker v12 deployed.
+- [x] Registry PR merged, D1 migration applied, Worker v13 deployed.
 - [x] Registry heartbeat/rotation/fencing E2E passed.
 - [x] Dedicated Access app created with owner-only policy.
 - [x] Tunnel ingress route configured with origin-side Access JWT validation and 404 fallback.
