@@ -1,0 +1,29 @@
+name: Host Prerequisite Bootstrap Smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nodejs-bootstrap:
+    name: Install Node.js prerequisite on ephemeral Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install pinned Node.js 22 prerequisite
+        run: sudo bash scripts/install-nodejs-22.sh
+
+      - name: Verify system Node.js runtime
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version="$(/usr/bin/node --version)"
+          major="$(/usr/bin/node -p 'Number(process.versions.node.split(".")[0])')"
+          [[ "$major" =~ ^[0-9]+$ ]]
+          (( major >= 22 ))
+          printf 'Verified system Node.js runtime: %s\n' "$version"
