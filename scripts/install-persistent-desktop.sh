@@ -3,7 +3,7 @@ set -euo pipefail
 readonly DESKTOP_USER="ubuntu-desktop"
 readonly HOST_AGENT_USER="ubuntu-time"
 readonly DESKTOP_HOME="/home/ubuntu-desktop"
-readonly CONFIG_DIR="/etc/ubuntu-time"
+readonly CONFIG_DIR="/etc/ubuntu-time-desktop"
 readonly VNC_PASSWORD_FILE="$CONFIG_DIR/vnc.pass"
 readonly REPO_ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
