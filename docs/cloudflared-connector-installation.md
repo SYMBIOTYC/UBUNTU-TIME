@@ -27,8 +27,9 @@ The connector reads the remotely-managed Tunnel token from:
 /etc/cloudflared/ubuntu-time-desktop/token
 
 Required ownership and permissions:
-- parent directory: root:cloudflared, mode 0750;
-- token file: root:cloudflared, mode 0640.
+- `/etc/cloudflared`: root-owned and not group/world writable;
+- `/etc/cloudflared/ubuntu-time-desktop`: initially locked to root:root, mode 0700 by the installer, then root:cloudflared, mode 0750;
+- token file: root:cloudflared, mode 0640, one regular file link only.
 
 Never commit the Tunnel token, put it in a repository variable, GitHub Actions log/artifact, command-line argument, shell environment or chat. The installer does not generate or print the token; Cloudflare supplies it and it must be transferred using the already-authorized host-management channel.
 
