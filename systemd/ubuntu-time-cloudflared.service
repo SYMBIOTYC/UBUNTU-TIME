@@ -1,0 +1,36 @@
+[Unit]
+Description=SYMBIOTYC Ubuntu Time Cloudflare Tunnel Connector
+Wants=network-online.target
+After=network-online.target
+ConditionPathIsReadable=/etc/cloudflared/ubuntu-time-desktop/token
+
+[Service]
+Type=simple
+User=cloudflared
+Group=cloudflared
+StateDirectory=cloudflared
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/cloudflared
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 run --token-file /etc/cloudflared/ubuntu-time-desktop/token
+Restart=always
+RestartSec=5
+TimeoutStartSec=0
+TimeoutStopSec=20
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryMax=128M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target
