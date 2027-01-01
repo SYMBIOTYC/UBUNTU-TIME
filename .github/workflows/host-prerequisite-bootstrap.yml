@@ -1,6 +1,10 @@
 name: Host Prerequisite Bootstrap Smoke
 
 on:
+  pull_request:
+    paths:
+      - "scripts/install-nodejs-22.sh"
+      - ".github/workflows/host-prerequisite-bootstrap.yml"
   workflow_dispatch:
 
 permissions:
