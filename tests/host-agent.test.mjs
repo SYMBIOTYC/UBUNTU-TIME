@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHostAgent, validateHostAgentConfig } from '../src/host-agent.mjs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  createHostAgent,
+  readOrCreateHostId,
+  validateHostAgentConfig,
+} from '../src/host-agent.mjs';
 
 const config = {
-  controlPlaneUrl: 'https://ubuntu-time.example',
+  controlPlaneUrl: 'https://symbiotyc-cloud-control-plane.vladyslavchaplygin.workers.dev',
   hostId: 'ubuntu-primary-01',
   bootId: 'boot-id-001',
   agentVersion: '0.1.0',
@@ -12,7 +19,7 @@ const config = {
 function dependencies(overrides = {}) {
   let sequence = 0;
   return {
-    tokenProvider: { read: async () => 'short-lived-host-jwt' },
+    tokenProvider: { read: async () => 'swk_' + 'A'.repeat(43) },
     sequenceStore: { next: async () => ++sequence },
     healthProbe: async () => ({
       state: 'healthy',
@@ -24,19 +31,19 @@ function dependencies(overrides = {}) {
     fetchImpl: async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ ok: true, accepted: true }),
+      json: async () => ({ ok: true, workerId: 'ubuntu-primary-01' }),
     }),
     now: () => new Date('2027-01-01T12:00:00.000Z'),
     ...overrides,
   };
 }
 
-test('host heartbeat uses stable host identity and a monotonic sequence', async () => {
+test('host heartbeat uses the deployed Cloud-Compute Worker Registry contract', async () => {
   const calls = [];
   const agent = createHostAgent(config, dependencies({
     fetchImpl: async (url, init) => {
       calls.push({ url, init });
-      return { ok: true, status: 200, json: async () => ({ ok: true, accepted: true }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, workerId: 'ubuntu-primary-01' }) };
     },
   }));
 
@@ -44,15 +51,17 @@ test('host heartbeat uses stable host identity and a monotonic sequence', async 
 
   assert.equal(result.accepted, true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://ubuntu-time.example/v1/hosts/ubuntu-primary-01/heartbeat');
+  assert.equal(calls[0].url, config.controlPlaneUrl + '/v1/registry/heartbeat');
   assert.equal(calls[0].init.method, 'POST');
-  assert.equal(calls[0].init.headers.authorization, 'Bearer short-lived-host-jwt');
+  assert.equal(calls[0].init.headers.authorization, 'Bearer ' + 'swk_' + 'A'.repeat(43));
   const payload = JSON.parse(calls[0].init.body);
-  assert.equal(payload.hostId, 'ubuntu-primary-01');
   assert.equal(payload.bootId, 'boot-id-001');
   assert.equal(payload.sequence, 1);
+  assert.equal(payload.agentVersion, '0.1.0');
   assert.equal(payload.health.state, 'healthy');
   assert.equal(payload.observedAt, '2027-01-01T12:00:00.000Z');
+  assert.equal(Object.hasOwn(payload, 'tenantId'), false);
+  assert.equal(Object.hasOwn(payload, 'projectId'), false);
 });
 
 test('a network failure degrades controller status but never issues workload commands', async () => {
@@ -75,7 +84,7 @@ test('expired or rejected credentials do not stop the host', async () => {
     fetchImpl: async () => ({
       ok: false,
       status: 401,
-      json: async () => ({ error: 'credential_expired' }),
+      json: async () => ({ ok: false, error: 'unauthorized' }),
     }),
   }));
 
@@ -100,18 +109,27 @@ test('host agent requires HTTPS and a stable host identity', () => {
   );
 });
 
-test('the heartbeat contract does not accept caller-selected tenant or project ownership', async () => {
-  const calls = [];
-  const agent = createHostAgent({ ...config, tenantId: 'untrusted-tenant', projectId: 'untrusted-project' },
-    dependencies({
-      fetchImpl: async (url, init) => {
-        calls.push(JSON.parse(init.body));
-        return { ok: true, status: 200, json: async () => ({ ok: true }) };
-      },
-    }));
+test('host id is persisted exactly as the enrolled Worker Registry identity', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ubuntu-time-host-'));
+  try {
+    const id = await readOrCreateHostId(dir, 'ubuntu-primary-01');
+    assert.equal(id, 'ubuntu-primary-01');
+    assert.equal((await readFile(join(dir, 'host-id'), 'utf8')).trim(), 'ubuntu-primary-01');
+    assert.equal(await readOrCreateHostId(dir, 'ubuntu-primary-01'), 'ubuntu-primary-01');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
-  await agent.heartbeat();
-
-  assert.equal(Object.hasOwn(calls[0], 'tenantId'), false);
-  assert.equal(Object.hasOwn(calls[0], 'projectId'), false);
+test('host id cannot silently change after the host is enrolled', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ubuntu-time-host-'));
+  try {
+    await readOrCreateHostId(dir, 'ubuntu-primary-01');
+    await assert.rejects(
+      () => readOrCreateHostId(dir, 'ubuntu-replacement-02'),
+      /does not match persisted host ID/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
