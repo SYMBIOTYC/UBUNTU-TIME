@@ -84,6 +84,8 @@ The script fails if a unit does not become active, either listener is not loopba
 
 ## Cloudflare activation is separate
 
+The connector is installed by [Cloudflare Tunnel connector installation](cloudflared-connector-installation.md), separately from the desktop services. It must not be enabled until the desktop stack passes its local readiness check and the host has been securely enrolled.
+
 The Cloudflare Access app and named Tunnel are already staged for `desktop.symbiotyc.net`. Tunnel ingress points to `http://127.0.0.1:6080` and requires origin-side Access JWT validation, but the Tunnel is inactive, has no connector and no DNS record.
 
 Only after the real host is enrolled:
