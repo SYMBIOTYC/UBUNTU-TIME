@@ -44,3 +44,14 @@ test('Node.js installer passes Bash syntax validation', () => {
   const result = spawnSync('bash', ['-n', scriptPath], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 });
+
+
+test('host prerequisite smoke workflow is manual-only and never receives production identity or secrets', async () => {
+  const workflow = await readFile(join(root, '.github', 'workflows', 'host-prerequisite-bootstrap.yml'), 'utf8');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+  assert.match(workflow, /scripts\/install-nodejs-22\.sh/);
+  assert.match(workflow, /\/usr\/bin\/node --version/);
+  assert.doesNotMatch(workflow, /id-token:\s*write|secrets\.|cloudflare|registry\/workers\/register/i);
+  assert.doesNotMatch(workflow, /^\s*(?:push|schedule):/m);
+});
