@@ -2,7 +2,7 @@
 set -euo pipefail
 readonly DESKTOP_USER="ubuntu-desktop"
 readonly HOST_AGENT_USER="ubuntu-time"
-readonly DESKTOP_HOME="/var/lib/ubuntu-time-desktop"
+readonly DESKTOP_HOME="/home/ubuntu-desktop"
 readonly CONFIG_DIR="/etc/ubuntu-time"
 readonly VNC_PASSWORD_FILE="$CONFIG_DIR/vnc.pass"
 readonly REPO_ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
@@ -29,16 +29,16 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
   xvfb xfce4 xfce4-goodies dbus-x11 \
-  x11vnc novnc websockify xauth openssl \
+  x11vnc novnc websockify xauth openssl snapd \
   chromium-browser
 if ! id "$HOST_AGENT_USER" >/dev/null 2>&1; then
-  useradd --system --create-home --home-dir /var/lib/ubuntu-time --shell /usr/sbin/nologin "$HOST_AGENT_USER"
+  useradd --system --user-group --create-home --home-dir /var/lib/ubuntu-time --shell /usr/sbin/nologin "$HOST_AGENT_USER"
 fi
 if ! id "$DESKTOP_USER" >/dev/null 2>&1; then
-  useradd --system --create-home --home-dir "$DESKTOP_HOME" --shell /usr/sbin/nologin "$DESKTOP_USER"
+  useradd --create-home --user-group --home-dir "$DESKTOP_HOME" --shell /usr/sbin/nologin "$DESKTOP_USER"
 fi
 install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" -m 0700 \
-  "$DESKTOP_HOME" "$DESKTOP_HOME/browser-profile" "$DESKTOP_HOME/.config"
+  "$DESKTOP_HOME" "$DESKTOP_HOME/snap/chromium/common/chromium-profile" "$DESKTOP_HOME/.config"
 install -d -o root -g root -m 0750 "$CONFIG_DIR" /usr/local/libexec
 install -o root -g root -m 0755 "$REPO_ROOT/scripts/run-xvfb.sh" /usr/local/libexec/ubuntu-time-run-xvfb
 install -o root -g root -m 0755 "$REPO_ROOT/scripts/launch-persistent-browser.sh" /usr/local/libexec/ubuntu-time-launch-browser
