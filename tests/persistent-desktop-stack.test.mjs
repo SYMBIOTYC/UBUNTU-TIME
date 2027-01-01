@@ -54,7 +54,7 @@ test('VNC and noVNC are private loopback services with separate systemd lifecycl
   assert.match(vnc, /User=ubuntu-desktop/);
   assert.match(vnc, /-localhost/);
   assert.match(vnc, /-rfbport 5900/);
-  assert.match(vnc, /-rfbauth \/etc\/ubuntu-time\/vnc\.pass/);
+  assert.match(vnc, /-rfbauth \/etc\/ubuntu-time-desktop\/vnc\.pass/);
   assert.match(novnc, /User=ubuntu-desktop/);
   assert.match(novnc, /127\.0\.0\.1:6080/);
   assert.match(novnc, /127\.0\.0\.1:5900/);
