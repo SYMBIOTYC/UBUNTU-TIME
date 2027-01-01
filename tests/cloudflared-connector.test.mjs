@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+test('cloudflared runs as a dedicated account and reads the token from a protected file', async () => {
+  const unit = await read('systemd/ubuntu-time-cloudflared.service');
+  assert.match(unit, /User=cloudflared/);
+  assert.match(unit, /Group=cloudflared/);
+  assert.match(unit, /--token-file \/etc\/cloudflared\/ubuntu-time-desktop\.token/);
+  assert.match(unit, /--metrics 127\.0\.0\.1:20241/);
+  assert.match(unit, /Restart=always/);
+  assert.match(unit, /NoNewPrivileges=true/);
+  assert.match(unit, /ProtectSystem=strict/);
+  assert.match(unit, /ProtectHome=true/);
+  assert.doesNotMatch(unit, /--token\s+\S+/);
+  assert.doesNotMatch(unit, /eyJ[A-Za-z0-9_-]{20}/);
+});
+
+test('connector installer fails closed without token, supported CLI and healthy local noVNC', async () => {
+  const script = await read('scripts/install-cloudflared-connector.sh');
+  assert.match(script, /EUID/);
+  assert.match(script, /VERSION_ID/);
+  assert.match(script, /24\.04/);
+  assert.match(script, /ubuntu-time-desktop\.token/);
+  assert.match(script, /\[\[ -s "\$TOKEN_FILE" \]\]/);
+  assert.match(script, /2025\.4\.0/);
+  assert.match(script, /dpkg --compare-versions/);
+  assert.match(script, /pkg\.cloudflare\.com\/cloudflare-main\.gpg/);
+  assert.match(script, /ubuntu-time-novnc\.service/);
+  assert.match(script, /127\.0\.0\.1:6080\/vnc\.html/);
+  assert.match(script, /127\.0\.0\.1:20241\/ready/);
+  assert.match(script, /chmod 0640 "\$TOKEN_FILE"/);
+  assert.match(script, /chown root:cloudflared "\$TOKEN_FILE"/);
+  assert.match(script, /systemctl enable --now cloudflared\.service/);
+  assert.doesNotMatch(script, /systemctl\s+(stop|restart|disable)\s+(ubuntu-time-agent|ubuntu-time-desktop|ubuntu-time-browser|ubuntu-time-vnc|ubuntu-time-novnc|docker|postgresql)/);
+  assert.doesNotMatch(script, /cat "\$TOKEN_FILE"|echo .*TOKEN_FILE/);
+  assert.doesNotMatch(script, /0\.0\.0\.0:(5900|6080|20241)/);
+});
+
+test('cloudflared installer and service never expose raw VNC or a tunnel token in process arguments', async () => {
+  const script = await read('scripts/install-cloudflared-connector.sh');
+  const unit = await read('systemd/ubuntu-time-cloudflared.service');
+  assert.ok(unit.includes('--token-file /etc/cloudflared/ubuntu-time-desktop.token'));
+  assert.ok(!unit.includes('--token '));
+  assert.ok(!script.includes('TUNNEL_TOKEN='));
+  assert.ok(!script.includes('--token '));
+  assert.ok(script.includes('127.0.0.1:20241'));
+});
+
+test('desktop and cloudflared connector installers pass Bash syntax validation', async () => {
+  for (const path of [
+    'scripts/install-persistent-desktop.sh',
+    'scripts/run-xvfb.sh',
+    'scripts/launch-persistent-browser.sh',
+    'scripts/install-cloudflared-connector.sh',
+  ]) {
+    const absolutePath = fileURLToPath(new URL('../' + path, import.meta.url));
+    execFileSync('bash', ['-n', absolutePath], { stdio: 'pipe' });
+  }
+});
