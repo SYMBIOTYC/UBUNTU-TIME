@@ -252,3 +252,19 @@ test('a lost rotation response keeps the current credential and retries later', 
   });
   assert.deepEqual(writes, []);
 });
+
+
+test('host IDs follow the exact Worker Registry identifier grammar', () => {
+  assert.doesNotThrow(() => validateHostAgentConfig({
+    ...config,
+    hostId: 'symbiotyc:ubuntu-primary-01',
+  }));
+  assert.throws(
+    () => validateHostAgentConfig({ ...config, hostId: 'ab' }),
+    /hostId/,
+  );
+  assert.throws(
+    () => validateHostAgentConfig({ ...config, hostId: 'ubuntu host' }),
+    /hostId/,
+  );
+});
