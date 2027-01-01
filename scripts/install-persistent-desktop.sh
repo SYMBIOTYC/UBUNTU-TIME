@@ -67,14 +67,33 @@ systemctl enable --now \
   ubuntu-time-desktop.service \
   ubuntu-time-browser.service \
   ubuntu-time-vnc.service \
+units=(
+  ubuntu-time-xvfb.service
+  ubuntu-time-desktop.service
+  ubuntu-time-browser.service
+  ubuntu-time-vnc.service
   ubuntu-time-novnc.service
-printf '\nPersistent desktop services enabled:\n'
-systemctl --no-pager --full status \
-  ubuntu-time-xvfb.service \
-  ubuntu-time-desktop.service \
-  ubuntu-time-browser.service \
-  ubuntu-time-vnc.service \
-  ubuntu-time-novnc.service || true
-printf '\nLocal-only listeners expected: VNC 127.0.0.1:5900; noVNC 127.0.0.1:6080.\n'
+)
+for attempt in $(seq 1 20); do
+  all_active=true
+  for unit in "\${units[@]}"; do
+    systemctl is-active --quiet "$unit" || all_active=false
+  done
+  [[ "$all_active" == "true" ]] && break
+  sleep 1
+done
+for unit in "\${units[@]}"; do
+  if ! systemctl is-active --quiet "$unit"; then
+    journalctl -u "$unit" -n 50 --no-pager >&2 || true
+    fail "Desktop service failed to become active: $unit"
+  fi
+done
+listeners="$(ss -ltnH)"
+grep -Fq '127.0.0.1:5900' <<< "$listeners" || fail "VNC is not listening on 127.0.0.1:5900."
+grep -Fq '127.0.0.1:6080' <<< "$listeners" || fail "noVNC is not listening on 127.0.0.1:6080."
+curl --fail --silent --show-error http://127.0.0.1:6080/vnc.html -o /dev/null \
+  || fail "noVNC HTTP health check failed."
+printf '\nPersistent desktop services are active and loopback listeners verified.\n'
+printf 'VNC: 127.0.0.1:5900; noVNC: 127.0.0.1:6080.\n'
 printf 'The separate ubuntu-time-agent.service was not started, stopped or modified.\n'
 printf 'Do not create desktop DNS/Tunnel ingress until host enrollment is complete.\n'
