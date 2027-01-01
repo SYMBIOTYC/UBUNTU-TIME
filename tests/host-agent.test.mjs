@@ -4,6 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  createCredentialFileProvider,
+  createFileCredentialRotationStore,
   createHostAgent,
   readOrCreateHostId,
   validateHostAgentConfig,
@@ -59,7 +61,8 @@ test('host heartbeat uses the deployed Cloud-Compute Worker Registry contract', 
   assert.equal(payload.sequence, 1);
   assert.equal(payload.agentVersion, '0.1.0');
   assert.equal(payload.health.state, 'healthy');
-  assert.equal(payload.observedAt, '2027-01-01T12:00:00.000Z');
+  assert.deepEqual(Object.keys(payload).sort(), ['agentVersion', 'bootId', 'health', 'hostId', 'sequence']);
+  assert.equal(Object.hasOwn(payload, 'observedAt'), false);
   assert.equal(Object.hasOwn(payload, 'tenantId'), false);
   assert.equal(Object.hasOwn(payload, 'projectId'), false);
 });
@@ -132,4 +135,120 @@ test('host id cannot silently change after the host is enrolled', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+
+test('rotated worker credential is written atomically and can be read back', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ubuntu-time-credential-'));
+  const path = join(dir, 'host-token');
+  const provider = createCredentialFileProvider(path);
+  const token = 'swk_' + 'D'.repeat(43);
+  try {
+    await provider.write(token);
+    assert.equal(await provider.read(), token);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('credential rotation schedule is durable across agent restarts', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ubuntu-time-rotation-'));
+  const store = createFileCredentialRotationStore(dir);
+  try {
+    assert.equal(await store.read(), null);
+    await store.write('2027-01-01T12:00:00.000Z');
+    assert.equal(await store.read(), '2027-01-01T12:00:00.000Z');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('initial rotation marker is created without rotating a fresh credential', async () => {
+  const writes = [];
+  const agent = createHostAgent(config, dependencies({
+    tokenProvider: {
+      read: async () => 'swk_' + 'A'.repeat(43),
+      write: async token => writes.push(token),
+    },
+    rotationStore: {
+      read: async () => null,
+      write: async value => writes.push(value),
+    },
+    fetchImpl: async () => { throw new Error('rotation must not run for a fresh credential'); },
+  }));
+
+  const result = await agent.rotateCredentialIfDue();
+
+  assert.deepEqual(result, {
+    rotated: false,
+    retryable: false,
+    reason: 'ROTATION_SCHEDULE_INITIALIZED',
+  });
+  assert.deepEqual(writes, ['2027-01-01T12:00:00.000Z']);
+});
+
+test('due credential rotation stages the new key while preserving the prior key until heartbeat', async () => {
+  const oldToken = 'swk_' + 'A'.repeat(43);
+  const nextToken = 'swk_' + 'E'.repeat(43);
+  const writes = [];
+  const calls = [];
+  const agent = createHostAgent(config, dependencies({
+    tokenProvider: {
+      read: async () => oldToken,
+      write: async token => writes.push(token),
+    },
+    rotationStore: {
+      read: async () => '2026-12-01T12:00:00.000Z',
+      write: async value => writes.push(value),
+    },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          workerId: config.hostId,
+          credential: nextToken,
+          credentialExpiresAt: '2027-01-31T12:00:00.000Z',
+          activation: 'next_successful_heartbeat',
+        }),
+      };
+    },
+  }));
+
+  const result = await agent.rotateCredentialIfDue();
+
+  assert.equal(result.rotated, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url,
+    config.controlPlaneUrl + '/v1/registry/workers/' + config.hostId + '/credentials/rotate');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.authorization, 'Bearer ' + oldToken);
+  assert.deepEqual(writes, [nextToken, '2027-01-01T12:00:00.000Z']);
+});
+
+test('a lost rotation response keeps the current credential and retries later', async () => {
+  const oldToken = 'swk_' + 'A'.repeat(43);
+  const writes = [];
+  const agent = createHostAgent(config, dependencies({
+    tokenProvider: {
+      read: async () => oldToken,
+      write: async token => writes.push(token),
+    },
+    rotationStore: {
+      read: async () => '2026-12-01T12:00:00.000Z',
+      write: async value => writes.push(value),
+    },
+    fetchImpl: async () => { throw new Error('response lost'); },
+  }));
+
+  const result = await agent.rotateCredentialIfDue();
+
+  assert.deepEqual(result, {
+    rotated: false,
+    retryable: true,
+    reason: 'ROTATION_NETWORK_UNAVAILABLE',
+  });
+  assert.deepEqual(writes, []);
 });
