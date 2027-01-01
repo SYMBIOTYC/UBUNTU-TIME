@@ -55,3 +55,9 @@ test('host prerequisite smoke workflow is manual-only and never receives product
   assert.doesNotMatch(workflow, /id-token:\s*write|secrets\.|cloudflare|registry\/workers\/register/i);
   assert.doesNotMatch(workflow, /^\s*(?:push|schedule):/m);
 });
+
+
+test('policy test workflow runs when any GitHub workflow changes', async () => {
+  const policy = await readFile(join(root, '.github', 'workflows', 'policy-tests.yml'), 'utf8');
+  assert.match(policy, /\.github\/workflows\/\*\*/);
+});
