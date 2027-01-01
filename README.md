@@ -27,6 +27,7 @@ The Ubuntu host uses the Cloud-Compute Worker Registry, not GROUP's Windows Clou
 - [Cloudflare integration](docs/cloudflare-integration.md)
 - [Host agent contract](docs/host-agent-contract.md)
 - [Host agent installation](docs/host-agent-installation.md)
+- [Persistent desktop installation](docs/persistent-desktop-installation.md)
 - [Operations and recovery](docs/operations.md)
 - [ADR-0001: Separate host and Runner lifecycles](docs/adr/0001-separate-host-and-runner-lifecycles.md)
 
@@ -59,6 +60,20 @@ Merged to [main](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/main):
 
 This is a protected staging route, not a live remote desktop.
 
+## Persistent desktop stack (Ubuntu 24.04)
+
+Feature implementation: [persistent Ubuntu desktop stack](https://github.com/SYMBIOTYC/UBUNTU-TIME/tree/feature/persistent-ubuntu-desktop-stack).
+
+- Installer: `scripts/install-persistent-desktop.sh`.
+- Five host-owned systemd units: Xvfb `:99`, XFCE, Chromium, x11vnc and noVNC/websockify.
+- Chromium profile persists under `/home/ubuntu-desktop/snap/chromium/common/chromium-profile`.
+- VNC: `127.0.0.1:5900`; noVNC: `127.0.0.1:6080`.
+- VNC password is isolated under `/etc/ubuntu-time-desktop/vnc.pass`, not the host-agent config directory.
+- The installer verifies all units, loopback listeners and local noVNC HTTP response before returning success.
+- The desktop stack is independent of `ubuntu-time-agent.service`, Docker, databases and Tunnel connector lifecycle.
+
+Automated tests passed in [run #53128901879](https://github.com/SYMBIOTYC/UBUNTU-TIME/actions/runs/53128901879). This proves repository contract and installer syntax, not installation on a real server.
+
 ## Current status
 
 - [x] Runner/host continuity policy and tests.
@@ -67,7 +82,9 @@ This is a protected staging route, not a live remote desktop.
 - [x] Worker Registry API/schema, production D1 migration 0005 and Cloudflare Worker version 13.
 - [x] Production Registry E2E including credential rotation and sequence fencing.
 - [x] Dedicated Cloudflare Access app and Tunnel origin route staged with origin-side Access JWT validation.
+- [x] Persistent XFCE/Chromium/VNC/noVNC installer and five isolated systemd units implemented; CI passed.
 - [ ] Provision and securely enroll a real persistent Ubuntu host.
+- [ ] Install the desktop stack on that host and verify live desktop/browser access.
 - [ ] Install/enable the host agent and cloudflared through an authorized host management channel.
 - [ ] Create the desktop DNS record and activate the Tunnel connector.
 - [ ] Test noVNC/WebSocket reconnect and user integration continuity on the real host.
