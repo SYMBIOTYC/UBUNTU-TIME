@@ -30,7 +30,11 @@ test('connector installer fails closed without token, supported CLI and healthy 
   assert.match(script, /24\.04/);
   assert.match(script, /TOKEN_DIR="\/etc\/cloudflared\/ubuntu-time-desktop"/);
   assert.match(script, /TOKEN_FILE="\$TOKEN_DIR\/token"/);
-  assert.match(script, /\[\[ -s "\$TOKEN_FILE" \]\]/);
+  assert.match(script, /\[\[ -f "\$TOKEN_FILE" && ! -L "\$TOKEN_FILE" && -s "\$TOKEN_FILE" \]\]/);
+  assert.match(script, /additional hard links/);
+  assert.match(script, /mktemp \/usr\/share\/keyrings/);
+  assert.match(script, /mv -f "\$keyring_tmp" "\$KEYRING_FILE"/);
+  assert.match(script, /mv -f "\$source_tmp" "\$APT_SOURCE"/);
   assert.match(script, /2025\.4\.0/);
   assert.match(script, /dpkg --compare-versions/);
   assert.match(script, /pkg\.cloudflare\.com\/cloudflare-main\.gpg/);
