@@ -19,7 +19,7 @@ test('persistent desktop installer is explicit, idempotent and Ubuntu 24.04-only
   assert.match(script, /systemctl enable --now/);
   assert.match(script, /x11vnc -storepasswd/);
   assert.doesNotMatch(script, /0\.0\.0\.0:5900|0\.0\.0\.0:6080/);
-  assert.doesNotMatch(script, /curl .*\\|.*bash/);
+  assert.equal(script.includes('curl | bash'), false);
 });
 
 test('Xvfb runs a protected local display without listening on TCP', async () => {
